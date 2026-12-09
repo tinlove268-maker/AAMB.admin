@@ -1,0 +1,2591 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AAMB ผังบ้านพัก - ระบบบริหารจัดการที่พักอาศัยอย่างเป็นทางการ</title>
+    <!-- ไอคอนรูปบ้านสำหรับแท็บเบราว์เซอร์ (Favicon) -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230f1c2e'/%3E%3Cpath d='M32 14L12 31h6v18a2 2 0 0 0 2 2h8V39h8v12h8a2 2 0 0 0 2-2V31h6L32 14z' fill='%23f59e0b'/%3E%3C/svg%3E">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Sarabun', sans-serif;
+            background-color: #f1f5f9;
+        }
+        .map-grid-bg {
+            background-color: #e2e8f0;
+            background-image:
+                linear-gradient(to right, rgba(148, 163, 184, 0.25) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(148, 163, 184, 0.25) 1px, transparent 1px);
+            background-size: 32px 32px;
+        }
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #94a3b8;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #64748b;
+        }
+        @media print {
+            @page { size: A4 landscape; margin: 8mm; }
+            body > *:not(#direct-print-container) {
+                display: none !important;
+            }
+            html, body {
+                height: auto !important;
+                overflow: visible !important;
+                background: #ffffff !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            #direct-print-container {
+                display: block !important;
+                width: 100% !important;
+                background: #ffffff !important;
+            }
+        }
+    </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden">
+    <!-- หน้าต่างเข้าสู่ระบบ (Login Overlay) - จำกัดสิทธิ์เฉพาะเจ้าหน้าที่ที่ได้รับอนุญาต -->
+    <div id="login-modal" class="fixed inset-0 z-[90] bg-slate-950/95 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200">
+            <div class="bg-[#0f1c2e] text-white p-6 text-center relative overflow-hidden">
+                <!-- โลโก้รูปบ้าน -->
+                <div class="w-16 h-16 mx-auto rounded-2xl bg-amber-500 text-slate-950 flex items-center justify-center text-3xl shadow-lg mb-3 ring-4 ring-amber-400/30">
+                    <i class="fa-solid fa-house-chimney"></i>
+                </div>
+                <h1 class="text-xl font-extrabold tracking-wide">AAMB ผังบ้านพัก</h1>
+                <p class="text-xs text-slate-300 mt-1">ระบบบริหารจัดการที่พักอาศัยอย่างเป็นทางการ • พัน.ซบร.บ.ทบ.</p>
+                <div class="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-500/20 border border-rose-400/30 text-[11px] text-rose-200 font-bold">
+                    <i class="fa-solid fa-shield-halved"></i> เฉพาะเจ้าหน้าที่ผู้ได้รับสิทธิ์เท่านั้น (ฝธก./กพ.พัน.ซบร.บ.ทบ.)
+                </div>
+            </div>
+            <form onsubmit="handleLogin(event)" autocomplete="off" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">ชื่อผู้ใช้งาน (Username)</label>
+                    <div class="relative">
+                        <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"><i class="fa-solid fa-user-shield"></i></span>
+                        <input type="text" id="login-username" placeholder="ระบุชื่อผู้ใช้งานที่ได้รับอนุญาต" required class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:border-blue-600">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">รหัสผ่าน (Password)</label>
+                    <div class="relative">
+                        <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"><i class="fa-solid fa-lock"></i></span>
+                        <input type="password" id="login-password" placeholder="ระบุรหัสผ่านเข้าสู่ระบบ" required class="w-full pl-10 pr-10 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:border-blue-600">
+                        <button type="button" onclick="toggleLoginPasswordVisibility()" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+                            <i id="login-eye-icon" class="fa-solid fa-eye"></i>
+                        </button>
+                    </div>
+                </div>
+                <p id="login-error" class="text-xs font-bold text-rose-600 bg-rose-50 border border-rose-200 px-3 py-2 rounded-xl hidden"></p>
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-[11px] text-slate-500 flex items-center gap-2">
+                    <i class="fa-solid fa-circle-exclamation text-amber-500 text-sm shrink-0"></i>
+                    <span>ไม่อนุญาตให้บุคคลภายนอกเข้าถึงข้อมูล หากพบปัญหาติดต่อ <b>ส.อ.อนันต์วัฒน์ สมบูรณ์พันธุ์</b></span>
+                </div>
+                <button type="submit" class="w-full py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-lg transition flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-right-to-bracket"></i> ยืนยันตัวตนเข้าสู่ระบบ
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- แถบส่วนหัวหลัก (Top Header) -->
+    <header class="bg-[#0f1c2e] text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 shadow-md z-30 shrink-0">
+        <div class="flex items-center gap-3">
+            <!-- โลโก้รูปบ้านบนแถบเมนูหลัก -->
+            <div class="w-10 h-10 rounded-2xl bg-amber-500 text-slate-950 flex items-center justify-center text-lg font-extrabold shadow ring-2 ring-amber-400/30">
+                <i class="fa-solid fa-house-chimney"></i>
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <h1 class="text-base sm:text-lg font-extrabold tracking-tight">AAMB ผังบ้านพัก</h1>
+                    <span class="hidden sm:inline-block px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/30 text-amber-300 text-[11px] font-bold">
+                        ฝธก./กพ.พัน.ซบร.บ.ทบ.
+                    </span>
+                </div>
+                <p id="stat-total-summary" class="text-xs text-slate-300">รวม 2 พื้นที่ (ศป.+ศบบ.) กำลังโหลดข้อมูล...</p>
+            </div>
+        </div>
+
+        <!-- ปุ่มสลับพื้นที่ ศป. / ศบบ. -->
+        <div class="bg-white/10 p-1 rounded-2xl flex items-center gap-1">
+            <button id="tab-zone-sp" onclick="switchZone('SP')" class="px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 text-white shadow transition">
+                พื้นที่ ศป. (<span id="stat-sp-count">0/0</span>)
+            </button>
+            <button id="tab-zone-sbb" onclick="switchZone('SBB')" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-300 hover:bg-white/10 transition">
+                พื้นที่ ศบบ. (<span id="stat-sbb-count">0/0</span>)
+            </button>
+        </div>
+
+        <!-- ปุ่มเครื่องมือด้านขวา -->
+        <div class="flex flex-wrap items-center gap-2">
+            <button onclick="openRequestsModal('ALL')" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold shadow transition flex items-center gap-1.5">
+                <i class="fa-solid fa-file-signature"></i>
+                <span>คำร้องเข้า-ออก</span>
+                <span id="top-req-total" class="px-1.5 py-0.5 rounded-full bg-slate-950 text-amber-400 text-[10px]">0</span>
+            </button>
+            <button onclick="openStatusModal()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow transition flex items-center gap-1.5">
+                <i class="fa-solid fa-table-list"></i>
+                <span class="hidden md:inline">ตารางสถานภาพ</span>
+            </button>
+            <button onclick="openRosterModal()" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shadow transition flex items-center gap-1.5">
+                <i class="fa-solid fa-users"></i>
+                <span class="hidden md:inline">บัญชีรายชื่อ</span>
+            </button>
+            <button onclick="printMapBlueprint()" title="พิมพ์แผนผังบ้านพัก" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition flex items-center gap-1.5">
+                <i class="fa-solid fa-print"></i>
+                <span class="hidden lg:inline">พิมพ์ผัง</span>
+            </button>
+            <button onclick="openPasswordModal()" title="เปลี่ยนรหัสผ่าน" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-slate-200 transition">
+                <i class="fa-solid fa-key"></i>
+            </button>
+            <button onclick="lockSystem()" title="ล็อกหน้าจอ" class="w-9 h-9 rounded-xl bg-rose-500/20 hover:bg-rose-600 text-rose-200 hover:text-white flex items-center justify-center transition">
+                <i class="fa-solid fa-lock"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- พื้นที่ทำงานหลัก (Sidebar + Canvas) -->
+    <div class="flex-1 flex overflow-hidden relative">
+
+        <!-- แถบข้อมูลด้านซ้าย (Sidebar) รองรับการย่อ/ขยาย -->
+        <aside id="main-sidebar" class="w-72 bg-white border-r border-slate-200 p-4 flex flex-col gap-4 overflow-y-auto shrink-0 transition-all duration-200 z-20">
+            <!-- กล่องค้นหา -->
+            <div>
+                <label class="block text-xs font-bold text-slate-500 mb-1.5">ค้นหาบนแผนผัง</label>
+                <div class="relative">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                    <input type="text" oninput="handleMapSearch(this.value)" placeholder="ชื่อผู้พัก, รหัสตึก, เลขห้อง..." class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold focus:outline-none focus:border-blue-500">
+                </div>
+            </div>
+
+            <!-- สรุปสถานภาพห้องพัก -->
+            <div class="bg-slate-50 rounded-2xl p-3.5 border border-slate-200 space-y-2.5">
+                <div class="text-xs font-extrabold text-slate-700 flex items-center justify-between">
+                    <span>สรุปสถานภาพบ้านพักรวม</span>
+                    <i class="fa-solid fa-chart-pie text-blue-600"></i>
+                </div>
+                <div class="grid grid-cols-3 gap-2 text-center">
+                    <div class="bg-white p-2 rounded-xl border border-emerald-200">
+                        <div class="text-[10px] text-slate-500 font-bold">มีผู้พัก</div>
+                        <div id="stat-occupied" class="text-xs font-extrabold text-emerald-600 mt-0.5">0 หลัง</div>
+                    </div>
+                    <div class="bg-white p-2 rounded-xl border border-rose-200">
+                        <div class="text-[10px] text-slate-500 font-bold">ว่าง</div>
+                        <div id="stat-vacant" class="text-xs font-extrabold text-rose-600 mt-0.5">0 หลัง</div>
+                    </div>
+                    <div class="bg-white p-2 rounded-xl border border-amber-200">
+                        <div class="text-[10px] text-slate-500 font-bold">ชำรุด</div>
+                        <div id="stat-repair" class="text-xs font-extrabold text-amber-600 mt-0.5">0 หลัง</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- สัญลักษณ์ประเภทอาคาร -->
+            <div class="bg-slate-50 rounded-2xl p-3.5 border border-slate-200 space-y-2">
+                <div class="text-xs font-extrabold text-slate-700">ประเภทที่พักอาศัย</div>
+                <div class="space-y-1.5 text-xs font-semibold text-slate-600">
+                    <div class="flex items-center gap-2"><span class="w-3.5 h-3.5 rounded bg-blue-600 inline-block"></span> บ้านพักชั้นนายพัน</div>
+                    <div class="flex items-center gap-2"><span class="w-3.5 h-3.5 rounded bg-red-600 inline-block"></span> เรือนแถวนายทหารสัญญาบัตร</div>
+                    <div class="flex items-center gap-2"><span class="w-3.5 h-3.5 rounded bg-emerald-600 inline-block"></span> เรือนแถวนายทหารประทวน</div>
+                    <div class="flex items-center gap-2"><span class="w-3.5 h-3.5 rounded bg-amber-400 inline-block"></span> แฟลต</div>
+                </div>
+            </div>
+
+            <!-- สถานภาพคำร้องด่วน -->
+            <div class="bg-slate-50 rounded-2xl p-3.5 border border-slate-200 space-y-2.5 flex-1 flex flex-col">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-extrabold text-slate-700">คำร้องที่รอดำเนินการ</span>
+                    <button onclick="openRequestsModal('ALL')" class="text-[11px] font-bold text-blue-600 hover:underline">ดูทั้งหมด</button>
+                </div>
+                <div class="grid grid-cols-3 gap-1.5 text-center text-[11px] font-bold">
+                    <button onclick="openRequestsModal('REQUEST')" class="p-1.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100">
+                        ขอบ้าน (<span id="badge-req-count">0</span>)
+                    </button>
+                    <button onclick="openRequestsModal('RETURN')" class="p-1.5 rounded-xl bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100">
+                        คืนบ้าน (<span id="badge-ret-count">0</span>)
+                    </button>
+                    <button onclick="openRequestsModal('SWAP')" class="p-1.5 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100">
+                        สับเปลี่ยน (<span id="badge-swap-count">0</span>)
+                    </button>
+                </div>
+                <div id="sidebar-recent-requests" class="space-y-1.5 overflow-y-auto flex-1 pr-0.5"></div>
+            </div>
+
+            <div class="text-[11px] text-slate-400 text-center border-t border-slate-200 pt-2">
+                ผู้รับผิดชอบ: ส.อ.อนันต์วัฒน์ สมบูรณ์พันธุ์
+            </div>
+        </aside>
+
+        <!-- พื้นที่แผนผังหลัก (Main Map Area) -->
+        <main class="flex-1 flex flex-col overflow-hidden relative">
+            <!-- แถบควบคุมแผนผังด้านบน -->
+            <div class="bg-white border-b border-slate-200 px-4 py-2 flex flex-wrap items-center justify-between gap-2 z-20">
+                <div class="flex flex-wrap items-center gap-2">
+                    <button id="btn-toggle-sidebar" onclick="toggleSidebar()" title="ย่อ/ขยายแถบเมนูด้านข้าง" class="px-3 py-1.5 rounded-xl border border-slate-300 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition flex items-center gap-1.5">
+                        <i id="sidebar-toggle-icon" class="fa-solid fa-angles-left"></i>
+                        <span id="sidebar-toggle-text" class="hidden sm:inline">ย่อแถบข้าง</span>
+                    </button>
+
+                    <button onclick="openAddBuildingModal()" class="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-building-circle-check"></i> + สร้างอาคาร (ระบุจำนวนห้อง)
+                    </button>
+
+                    <button id="btn-edit-mode" onclick="toggleEditMode()" class="px-3.5 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-up-down-left-right"></i> โหมดขยับแปลน
+                    </button>
+
+                    <!-- แถบเครื่องมือเพิ่มวัตถุเมื่อเปิดโหมดขยับแปลน -->
+                    <div id="edit-tools-bar" class="hidden flex-wrap items-center gap-1.5 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-xl">
+                        <button onclick="addEnvItem('ROAD')" class="px-2.5 py-1 rounded-lg bg-slate-600 hover:bg-slate-700 text-white text-xs font-bold flex items-center gap-1">
+                            <i class="fa-solid fa-road"></i> ถนน
+                        </button>
+                        <button onclick="addEnvItem('FOREST')" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1">
+                            <i class="fa-solid fa-tree"></i> พื้นที่สีเขียว
+                        </button>
+                        <button onclick="openIconPickerModal()" class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold flex items-center gap-1">
+                            <i class="fa-solid fa-icons"></i> วางไอคอน
+                        </button>
+                    </div>
+                </div>
+
+                <!-- ปุ่มซูมและมุมมอง -->
+                <div class="flex items-center gap-1.5">
+                    <button id="btn-satellite" onclick="toggleSatelliteView()" class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold transition flex items-center gap-1">
+                        <i class="fa-solid fa-layer-group"></i> พื้นหลังเข้ม
+                    </button>
+                    <div class="flex items-center bg-slate-100 rounded-xl p-0.5 border border-slate-200">
+                        <button onclick="adjustZoom(-0.1)" class="w-7 h-7 rounded-lg hover:bg-white text-slate-700 font-bold flex items-center justify-center">-</button>
+                        <span id="zoom-level-text" class="px-2 text-xs font-bold text-slate-700 min-w-[46px] text-center">100%</span>
+                        <button onclick="adjustZoom(0.1)" class="w-7 h-7 rounded-lg hover:bg-white text-slate-700 font-bold flex items-center justify-center">+</button>
+                        <button onclick="fitA4ToScreen()" title="ย่อ/ขยายให้เห็นเต็มแผ่น A4" class="px-2 h-7 rounded-lg hover:bg-white text-[11px] font-bold text-emerald-700 border-l border-slate-200">พอดี A4</button>
+                        <button onclick="resetZoom()" title="รีเซ็ตการซูม 100%" class="px-2 h-7 rounded-lg hover:bg-white text-[11px] font-bold text-blue-600">100%</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- พื้นที่แคนวาสแผนผัง (สัดส่วนกระดาษ A4 แนวนอน 2400 x 1697 px) -->
+            <div id="map-scroll-container" class="flex-1 overflow-auto map-grid-bg relative cursor-grab active:cursor-grabbing select-none p-4">
+                <div id="map-canvas" class="relative w-[2400px] h-[1697px] origin-top-left border-2 border-dashed border-slate-400/70 rounded-2xl shadow-inner bg-white/35">
+                    <div class="absolute top-3 right-4 z-0 pointer-events-none px-3 py-1 rounded-full bg-slate-800/10 text-slate-600 text-[11px] font-bold">
+                        ขอบเขตกระดาษ A4 แนวนอน (297 × 210 mm • 2400 × 1697 px)
+                    </div>
+                    <!-- เลเยอร์สภาพแวดล้อม (ถนน ป่า ลานดิน ไอคอน) -->
+                    <div id="map-env-layer" class="absolute inset-0 z-10"></div>
+                    <!-- เลเยอร์อาคารที่พักอาศัย -->
+                    <div id="map-buildings-layer" class="absolute inset-0 z-20"></div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Modal 1: หน้าต่างจัดการรายห้องในอาคาร -->
+    <div id="building-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-2 sm:p-4">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-6xl max-h-[92vh] flex flex-col overflow-hidden border border-slate-200">
+            <!-- ส่วนหัว Modal -->
+            <div class="bg-[#0f1c2e] text-white px-6 py-4 flex items-center justify-between gap-4">
+                <div class="flex items-center gap-3">
+                    <div id="modal-bldg-badge" class="w-11 h-11 rounded-2xl bg-amber-500 text-slate-900 font-bold flex items-center justify-center text-sm shadow">B-01</div>
+                    <div>
+                        <h3 id="modal-bldg-title" class="text-lg font-bold">จัดการข้อมูลอาคาร</h3>
+                        <p id="modal-bldg-subtitle" class="text-xs text-slate-300">รายละเอียดห้องพักและผู้พักอาศัย</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="deleteBuildingFromModal()" class="px-3.5 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-600 text-rose-200 hover:text-white text-xs font-semibold transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-trash-can"></i> ลบอาคารนี้
+                    </button>
+                    <button onclick="closeBuildingModal()" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- ฟอร์มข้อมูลอาคาร -->
+            <div class="p-4 sm:p-6 bg-slate-50 border-b border-slate-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">รหัสเรือนแถว / ตึก</label>
+                    <input type="text" id="input-code" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold focus:outline-none focus:border-blue-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">ชื่ออาคาร / เรือนแถว</label>
+                    <input type="text" id="input-name" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold focus:outline-none focus:border-blue-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">หมายเลขอาคาร</label>
+                    <input type="text" id="input-building-number" placeholder="เช่น อาคาร 1, 45/1" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold focus:outline-none focus:border-blue-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">ประเภทที่พักอาศัย</label>
+                    <select id="input-type" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold focus:outline-none focus:border-blue-500">
+                        <option value="บ้านพักชั้นนายพัน">บ้านพักชั้นนายพัน</option>
+                        <option value="เรือนแถวนายทหารสัญญาบัตร">เรือนแถวนายทหารสัญญาบัตร</option>
+                        <option value="เรือนแถวนายทหารประทวน">เรือนแถวนายทหารประทวน</option>
+                        <option value="แฟลต">แฟลต</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">แนวการวางตึกบนผัง</label>
+                    <div class="grid grid-cols-2 gap-1.5">
+                        <button type="button" id="btn-orient-v" onclick="setModalBuildingOrientation('vertical')" class="py-2 px-2 rounded-xl border text-xs font-bold transition flex items-center justify-center gap-1">
+                            <i class="fa-solid fa-arrows-up-down"></i> แนวตั้ง
+                        </button>
+                        <button type="button" id="btn-orient-h" onclick="setModalBuildingOrientation('horizontal')" class="py-2 px-2 rounded-xl border text-xs font-bold transition flex items-center justify-center gap-1">
+                            <i class="fa-solid fa-arrows-left-right"></i> แนวนอน
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ตารางรายการห้องพักในอาคาร -->
+            <div class="flex-1 overflow-auto p-4 sm:p-6">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <h4 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+                        <i class="fa-solid fa-door-open text-blue-600"></i> รายชื่อผู้พักอาศัยและสถานะรายห้อง
+                    </h4>
+                    <button type="button" onclick="addRoomToCurrentBuilding()" class="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-plus"></i> เพิ่มห้องพักในตึกนี้
+                    </button>
+                </div>
+                <div class="overflow-x-auto border border-slate-200 rounded-2xl">
+                    <table class="w-full text-left border-collapse min-w-[920px]">
+                        <thead>
+                            <tr class="bg-slate-100 text-slate-600 text-xs font-bold border-b border-slate-200">
+                                <th class="py-3 px-3 w-24">เลขห้อง</th>
+                                <th class="py-3 px-3 w-44">สถานะห้อง</th>
+                                <th class="py-3 px-3 w-52">ยศ - ชื่อ - สกุล ผู้พักอาศัย</th>
+                                <th class="py-3 px-3 w-36">สังกัด</th>
+                                <th class="py-3 px-3 w-64">ขั้นตอนดำเนินการ / วันที่ (พ.ศ.)</th>
+                                <th class="py-3 px-3">หมายเหตุ</th>
+                                <th class="py-3 px-3 w-36 text-center">จัดการ</th>
+                            </tr>
+                        </thead>
+                        <tbody id="modal-rooms-tbody" class="divide-y divide-slate-200 text-sm"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- ส่วนท้าย Modal -->
+            <div class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-3">
+                <span class="text-xs text-slate-500">กดปุ่ม <b>บันทึกข้อมูล</b> เพื่ออัปเดตสถานะบนแผนผังและตารางสรุปทันที</span>
+                <div class="flex items-center gap-2">
+                    <button onclick="closeBuildingModal()" class="px-5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-sm font-semibold transition">ยกเลิก</button>
+                    <button onclick="saveBuildingModal()" class="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold shadow-md transition flex items-center gap-2">
+                        <i class="fa-solid fa-floppy-disk"></i> บันทึกข้อมูล
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal 2: หน้าต่างย้ายเข้าห้องพัก (กรอกใหม่หรือดึงจากทะเบียนผู้ย้ายออก) -->
+    <div id="move-in-modal" class="fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-lg overflow-hidden border border-slate-200">
+            <div class="bg-emerald-700 text-white px-6 py-4 flex items-center justify-between">
+                <div>
+                    <h3 class="text-base font-bold flex items-center gap-2"><i class="fa-solid fa-right-to-bracket"></i> บันทึกกำลังพลย้ายเข้าบ้านพัก</h3>
+                    <p id="move-in-room-label" class="text-xs text-emerald-100 mt-0.5">ห้องพัก</p>
+                </div>
+                <button onclick="closeMoveInModal()" class="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-white">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="p-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">เลือกจากทะเบียนผู้เคยย้ายออก (ถ้ามี)</label>
+                    <select id="move-in-former-select" onchange="selectFormerForMoveIn(this.value)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-sm font-medium focus:outline-none focus:border-emerald-500">
+                        <option value="">-- กรอกรายชื่อกำลังพลใหม่ด้วยตนเอง --</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">ยศ - ชื่อ - สกุล ผู้เข้าพัก *</label>
+                    <input type="text" id="move-in-name" placeholder="เช่น จ.ส.อ.สมชาย ใจดี" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:border-emerald-500">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">สังกัด</label>
+                        <input type="text" id="move-in-unit" value="พัน.ซบร.บ.ทบ." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:border-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">วันที่เข้าพัก (วว/ดด/ปปปป)</label>
+                        <input type="text" id="move-in-date" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:border-emerald-500">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">หมายเหตุ</label>
+                    <input type="text" id="move-in-note" placeholder="ระบุคำสั่ง หรือรายละเอียดเพิ่มเติม" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-emerald-500">
+                </div>
+            </div>
+            <div class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex justify-end gap-2">
+                <button onclick="closeMoveInModal()" class="px-4 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-sm font-semibold">ยกเลิก</button>
+                <button onclick="confirmMoveIn()" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow">ยืนยันการย้ายเข้า</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal 3: หน้าต่างคำร้องเข้า-ออก/สับเปลี่ยน และทะเบียนผู้ย้ายออก -->
+    <div id="requests-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-2 sm:p-4">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-6xl max-h-[92vh] flex flex-col overflow-hidden border border-slate-200">
+            <div class="bg-[#0f1c2e] text-white px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-2xl bg-amber-500/20 border border-amber-400/40 text-amber-400 flex items-center justify-center text-lg">
+                        <i class="fa-solid fa-file-signature"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base sm:text-lg font-bold">สถานภาพผู้ขอบ้านพัก / คืนบ้านพัก / สับเปลี่ยนบ้านพัก และผู้ย้ายออก</h3>
+                        <p class="text-xs text-slate-300">แสดงรายชื่อผู้ยื่นคำร้อง วันที่ดำเนินการ (พ.ศ.) เรือนแถวปลายทาง และทะเบียนผู้ย้ายออก</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="exportRequestsCSV()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow flex items-center gap-1.5">
+                        <i class="fa-solid fa-file-csv"></i> ส่งออกรายการ (CSV)
+                    </button>
+                    <button onclick="closeRequestsModal()" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-white">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- แท็บสลับดูคำร้อง กับ ทะเบียนผู้ย้ายออก -->
+            <div class="px-6 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2">
+                    <button id="req-tab-all" onclick="setRequestFilter('ALL')" class="px-3.5 py-1.5 rounded-full text-xs font-bold bg-slate-900 text-white transition">ทั้งหมด</button>
+                    <button id="req-tab-request" onclick="setRequestFilter('REQUEST')" class="px-3.5 py-1.5 rounded-full text-xs font-bold border border-emerald-300 bg-emerald-50 text-emerald-700 transition">กำลังดำเนินการขอบ้านพัก</button>
+                    <button id="req-tab-return" onclick="setRequestFilter('RETURN')" class="px-3.5 py-1.5 rounded-full text-xs font-bold border border-amber-300 bg-amber-50 text-amber-700 transition">กำลังดำเนินการคืนบ้านพัก</button>
+                    <button id="req-tab-swap" onclick="setRequestFilter('SWAP')" class="px-3.5 py-1.5 rounded-full text-xs font-bold border border-indigo-300 bg-indigo-50 text-indigo-700 transition">ต้องการสับเปลี่ยนบ้านพัก</button>
+                    <button id="req-tab-movedout" onclick="setRequestFilter('MOVED_OUT')" class="px-3.5 py-1.5 rounded-full text-xs font-bold border border-rose-300 bg-rose-50 text-rose-700 transition">ทะเบียนผู้ย้ายออก / กลับเข้าพักใหม่</button>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button id="btn-add-moved-out" onclick="openAddMovedOutModal()" class="hidden px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow flex items-center gap-1.5">
+                        <i class="fa-solid fa-user-plus"></i> + เพิ่มข้อมูลผู้ย้ายออก
+                    </button>
+                    <input type="text" id="req-search-input" oninput="renderRequestsTable()" placeholder="ค้นหาชื่อ, สังกัด, เรือนแถว..." class="px-3.5 py-1.5 rounded-full border border-slate-300 bg-white text-xs focus:outline-none focus:border-blue-500 w-56">
+                </div>
+            </div>
+
+            <div class="flex-1 overflow-auto p-4 sm:p-6">
+                <div id="requests-table-wrapper" class="overflow-x-auto border border-slate-200 rounded-2xl">
+                    <table class="w-full text-left border-collapse min-w-[900px]">
+                        <thead id="requests-thead" class="bg-slate-100 text-slate-600 text-xs font-bold border-b border-slate-200"></thead>
+                        <tbody id="requests-tbody" class="divide-y divide-slate-200 text-sm"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal 3.1: เพิ่มข้อมูลผู้ย้ายออกด้วยตนเอง -->
+    <div id="add-moved-out-modal" class="fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200">
+            <div class="bg-rose-700 text-white px-6 py-4 flex items-center justify-between">
+                <h3 class="text-base font-bold flex items-center gap-2"><i class="fa-solid fa-user-minus"></i> เพิ่มข้อมูลผู้ย้ายออก</h3>
+                <button onclick="closeAddMovedOutModal()" class="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-white"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="p-6 space-y-3.5">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">ยศ - ชื่อ - สกุล *</label>
+                    <input type="text" id="mo-name" placeholder="เช่น ส.อ.สมศักดิ์ รักชาติ" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-semibold">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">สังกัด</label>
+                        <input type="text" id="mo-unit" value="พัน.ซบร.บ.ทบ." class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-semibold">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">วันที่ย้ายออก (พ.ศ.)</label>
+                        <input type="text" id="mo-date" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-semibold">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">บ้านพักเดิม (พื้นที่ / เรือนแถว / ห้อง)</label>
+                    <input type="text" id="mo-prev-room" placeholder="เช่น พื้นที่ ศป. • B-05 ห้อง B05-02" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">หมายเหตุการย้ายออก</label>
+                    <input type="text" id="mo-reason" placeholder="เช่น ย้ายไปหน่วยอื่น / เกษียณอายุราชการ" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm">
+                </div>
+            </div>
+            <div class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex justify-end gap-2">
+                <button onclick="closeAddMovedOutModal()" class="px-4 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-sm font-semibold">ยกเลิก</button>
+                <button onclick="saveManualMovedOut()" class="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold shadow">บันทึกผู้ย้ายออก</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal 3.2: กลับเข้าพักอาศัยใหม่ (เลือกบ้านหลังใหม่ให้ผู้เคยย้ายออก) -->
+    <div id="reenter-modal" class="fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-lg overflow-hidden border border-slate-200">
+            <div class="bg-blue-700 text-white px-6 py-4 flex items-center justify-between">
+                <div>
+                    <h3 class="text-base font-bold flex items-center gap-2"><i class="fa-solid fa-house-user"></i> จัดสรรบ้านหลังใหม่ (กลับเข้าพักอาศัย)</h3>
+                    <p id="reenter-person-label" class="text-xs text-blue-100 mt-0.5"></p>
+                </div>
+                <button onclick="closeReenterModal()" class="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-white"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="p-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">เลือกพื้นที่</label>
+                    <select id="reenter-zone" onchange="populateReenterBuildings()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold">
+                        <option value="SP">พื้นที่ ศป.</option>
+                        <option value="SBB">พื้นที่ ศบบ.</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">เลือกอาคาร / เรือนแถวหลังใหม่</label>
+                    <select id="reenter-building" onchange="populateReenterRooms()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold"></select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">เลือกห้องว่าง</label>
+                    <select id="reenter-room" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold"></select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">วันที่กลับเข้าพักใหม่ (พ.ศ.)</label>
+                    <input type="text" id="reenter-date" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold">
+                </div>
+            </div>
+            <div class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex justify-end gap-2">
+                <button onclick="closeReenterModal()" class="px-4 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-sm font-semibold">ยกเลิก</button>
+                <button onclick="confirmReenter()" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold shadow">ยืนยันเข้าพักหลังใหม่</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal 4: ตารางสถานภาพบ้านพัก (สรุปยอด & พิมพ์เอกสารราชการ) -->
+    <div id="status-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-2 sm:p-4">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden border border-slate-200">
+            <div class="bg-[#0f1c2e] text-white px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h3 class="text-lg font-bold flex items-center gap-2"><i class="fa-solid fa-chart-pie text-emerald-400"></i> ตารางสถานภาพบ้านพักอาศัย พัน.ซบร.บ.ทบ.</h3>
+                    <p class="text-xs text-slate-300">หน่วยรับผิดชอบ ฝธก./กพ.พัน.ซบร.บ.ทบ. • สรุปยอดบ้านพักรายพื้นที่และประเภทอาคาร</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="printOfficialStatusReport()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow flex items-center gap-1.5">
+                        <i class="fa-solid fa-print"></i> พิมพ์เอกสารราชการ
+                    </button>
+                    <button onclick="closeStatusModal()" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-white">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+            </div>
+            <div id="status-modal-content" class="flex-1 overflow-auto p-6 space-y-6"></div>
+        </div>
+    </div>
+
+    <!-- Modal 5: บัญชีรายชื่อผู้พักอาศัยทั้งหมด -->
+    <div id="roster-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-2 sm:p-4">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-6xl max-h-[92vh] flex flex-col overflow-hidden border border-slate-200">
+            <div class="bg-[#0f1c2e] text-white px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h3 class="text-lg font-bold flex items-center gap-2"><i class="fa-solid fa-users text-amber-400"></i> บัญชีรายชื่อผู้พักอาศัยทั้งหมด</h3>
+                    <p class="text-xs text-slate-300">หน่วยรับผิดชอบ ฝธก./กพ.พัน.ซบร.บ.ทบ.</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <input type="text" id="roster-search" oninput="renderRosterTable()" placeholder="ค้นหาชื่อ, ห้อง, หมายเลขอาคาร..." class="px-3.5 py-2 rounded-xl bg-white/10 border border-white/20 text-white placeholder-slate-400 text-xs focus:outline-none">
+                    <button onclick="exportRosterCSV()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow flex items-center gap-1.5">
+                        <i class="fa-solid fa-file-csv"></i> ส่งออก CSV
+                    </button>
+                    <button onclick="closeRosterModal()" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-white">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="flex-1 overflow-auto p-4 sm:p-6">
+                <div class="overflow-x-auto border border-slate-200 rounded-2xl">
+                    <table class="w-full text-left border-collapse min-w-[850px]">
+                        <thead class="bg-slate-100 text-slate-600 text-xs font-bold border-b border-slate-200">
+                            <tr>
+                                <th class="py-3 px-4 w-14">#</th>
+                                <th class="py-3 px-4">พื้นที่</th>
+                                <th class="py-3 px-4">หมายเลขอาคาร / เรือนแถว</th>
+                                <th class="py-3 px-4">เลขห้อง</th>
+                                <th class="py-3 px-4">ยศ - ชื่อ - สกุล</th>
+                                <th class="py-3 px-4">สังกัด</th>
+                                <th class="py-3 px-4">ตำแหน่ง / สถานะ</th>
+                            </tr>
+                        </thead>
+                        <tbody id="roster-tbody" class="divide-y divide-slate-200 text-sm"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal 6: คลังวางไอคอนสถานที่บนแผนผัง -->
+    <div id="icon-picker-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-xl overflow-hidden border border-slate-200">
+            <div class="bg-[#0f1c2e] text-white px-6 py-4 flex items-center justify-between">
+                <h3 class="text-base font-bold flex items-center gap-2"><i class="fa-solid fa-icons text-amber-400"></i> วางไอคอนสถานที่และสิ่งตกแต่งบนแผนผัง</h3>
+                <button onclick="closeIconPickerModal()" class="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-white"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="p-6">
+                <div class="mb-4">
+                    <label class="block text-xs font-bold text-slate-600 mb-1">ข้อความป้ายชื่อใต้ไอคอน (แก้ไขได้)</label>
+                    <input type="text" id="custom-icon-label" placeholder="เช่น ป้อมยาม, เสาธงชาติไทย, เครื่องบิน..." class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-semibold">
+                </div>
+                <div id="icon-picker-grid" class="grid grid-cols-3 sm:grid-cols-4 gap-2.5 max-h-72 overflow-y-auto p-1"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal 7: เปลี่ยนรหัสผ่านผู้ดูแลระบบ -->
+    <div id="password-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200">
+            <div class="bg-[#0f1c2e] text-white px-6 py-4 flex items-center justify-between">
+                <h3 class="text-base font-bold flex items-center gap-2"><i class="fa-solid fa-key text-amber-400"></i> เปลี่ยนรหัสผ่านผู้ดูแลระบบ</h3>
+                <button onclick="closePasswordModal()" class="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-white"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="p-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">รหัสผ่านเดิม</label>
+                    <input type="password" id="old-pass-input" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">รหัสผ่านใหม่ (อย่างน้อย 4 ตัวอักษร)</label>
+                    <input type="password" id="new-pass-input" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
+                </div>
+                <p id="pass-msg" class="text-xs font-semibold hidden"></p>
+            </div>
+            <div class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex justify-end gap-2">
+                <button onclick="closePasswordModal()" class="px-4 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-sm font-semibold">ยกเลิก</button>
+                <button onclick="saveNewPassword()" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold shadow">บันทึกรหัสผ่าน</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal 8: สร้างอาคารใหม่พร้อมระบุจำนวนห้อง -->
+    <div id="add-building-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-lg overflow-hidden border border-slate-200">
+            <div class="bg-[#0f1c2e] text-white px-6 py-4 flex items-center justify-between">
+                <div>
+                    <h3 class="text-base font-bold flex items-center gap-2"><i class="fa-solid fa-building-circle-check text-amber-400"></i> สร้างอาคาร / เรือนแถวใหม่</h3>
+                    <p id="add-bldg-zone-label" class="text-xs text-slate-300 mt-0.5">พื้นที่</p>
+                </div>
+                <button onclick="closeAddBuildingModal()" class="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-white">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="p-6 space-y-4">
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">รหัสเรือนแถว / ตึก *</label>
+                        <input type="text" id="new-bldg-code" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">หมายเลขอาคาร</label>
+                        <input type="text" id="new-bldg-number" placeholder="เช่น อาคาร 1, 45/1" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:border-blue-500">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">ชื่ออาคาร / เรือนแถว *</label>
+                    <input type="text" id="new-bldg-name" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:border-blue-500">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">ประเภทที่พักอาศัย</label>
+                        <select id="new-bldg-type" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold focus:outline-none focus:border-blue-500">
+                            <option value="บ้านพักชั้นนายพัน">บ้านพักชั้นนายพัน</option>
+                            <option value="เรือนแถวนายทหารสัญญาบัตร">เรือนแถวนายทหารสัญญาบัตร</option>
+                            <option value="เรือนแถวนายทหารประทวน" selected>เรือนแถวนายทหารประทวน</option>
+                            <option value="แฟลต">แฟลต</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">จำนวนห้องที่ต้องการสร้าง *</label>
+                        <div class="relative">
+                            <input type="number" id="new-bldg-room-count" min="1" max="120" value="10" oninput="updateNewBuildingRoomPreview()" class="w-full pl-3.5 pr-12 py-2 rounded-xl border border-blue-400 bg-blue-50/40 text-sm font-extrabold text-blue-700 focus:outline-none focus:border-blue-600">
+                            <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500">ห้อง</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="text-[11px] font-bold text-slate-500">เลือกด่วน:</span>
+                    <button type="button" onclick="setNewBuildingRoomCount(1)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-blue-100 text-xs font-bold text-slate-700">1 ห้อง (บ้านเดี่ยว)</button>
+                    <button type="button" onclick="setNewBuildingRoomCount(6)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-blue-100 text-xs font-bold text-slate-700">6 ห้อง</button>
+                    <button type="button" onclick="setNewBuildingRoomCount(10)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-blue-100 text-xs font-bold text-slate-700">10 ห้อง</button>
+                    <button type="button" onclick="setNewBuildingRoomCount(20)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-blue-100 text-xs font-bold text-slate-700">20 ห้อง</button>
+                    <button type="button" onclick="setNewBuildingRoomCount(40)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-blue-100 text-xs font-bold text-slate-700">40 ห้อง (แฟลต)</button>
+                </div>
+                <div id="new-bldg-preview-box" class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs text-slate-600 flex items-center justify-between">
+                    <span>ระบบจะสร้างห้องพักอัตโนมัติ: <b id="new-bldg-preview-range" class="text-slate-900">N-01-01 ถึง N-01-10</b></span>
+                    <span id="new-bldg-preview-total" class="px-2.5 py-0.5 rounded-full bg-blue-600 text-white font-bold">รวม 10 ห้อง</span>
+                </div>
+            </div>
+            <div class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex justify-end gap-2">
+                <button onclick="closeAddBuildingModal()" class="px-4 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-sm font-semibold">ยกเลิก</button>
+                <button onclick="confirmAddNewBuilding()" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold shadow flex items-center gap-1.5">
+                    <i class="fa-solid fa-plus"></i> สร้างอาคารพร้อมห้องพัก
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- กล่องแจ้งเตือน Toast -->
+    <div id="toast-box" class="fixed bottom-5 right-5 z-[100] hidden items-center gap-2.5 bg-slate-900 text-white px-5 py-3 rounded-2xl shadow-2xl border border-slate-700 text-sm font-semibold">
+        <i class="fa-solid fa-circle-check text-emerald-400"></i>
+        <span id="toast-text">บันทึกเรียบร้อย</span>
+    </div>
+
+    <!-- พื้นที่สำหรับสั่งพิมพ์โดยตรง (แก้ปัญหาเบราว์เซอร์บล็อก Pop-up) -->
+    <div id="direct-print-container" class="hidden"></div>
+
+    <script>
+        // ==========================================
+        // 1. ระบบยืนยันตัวตน (Login / Lock / Password)
+        // ==========================================
+        const AUTH_KEY = 'aamb_housing_admin_pass_v1';
+        let failedAttempts = 0;
+        let lockUntilTimestamp = 0;
+
+        function getAdminPassword() {
+            return localStorage.getItem(AUTH_KEY) || '123456';
+        }
+
+        function handleLogin(e) {
+            if (e) e.preventDefault();
+            const user = document.getElementById('login-username')?.value.trim();
+            const pass = document.getElementById('login-password')?.value.trim();
+            const errEl = document.getElementById('login-error');
+
+            // ป้องกันการสุ่มเดารหัสผ่านจากบุคคลภายนอก
+            const now = Date.now();
+            if (now < lockUntilTimestamp) {
+                const remainSec = Math.ceil((lockUntilTimestamp - now) / 1000);
+                if (errEl) {
+                    errEl.textContent = `ระบบระงับการเข้าถึงชั่วคราวเนื่องจากกรอกผิดหลายครั้ง กรุณารอ ${remainSec} วินาที`;
+                    errEl.classList.remove('hidden');
+                }
+                return;
+            }
+
+            if (user === 'admin_01' && pass === getAdminPassword()) {
+                failedAttempts = 0;
+                document.getElementById('login-modal').classList.add('hidden');
+                if (errEl) errEl.classList.add('hidden');
+                showToast('ยืนยันตัวตนสำเร็จ ยินดีต้อนรับ ส.อ.อนันต์วัฒน์ สมบูรณ์พันธุ์');
+                applyZoom();
+                refreshAllViews();
+            } else {
+                failedAttempts++;
+                if (failedAttempts >= 5) {
+                    lockUntilTimestamp = Date.now() + 60000;
+                    failedAttempts = 0;
+                }
+                if (errEl) {
+                    errEl.textContent = 'ปฏิเสธการเข้าถึง: ชื่อผู้ใช้งานหรือรหัสผ่านไม่ถูกต้อง';
+                    errEl.classList.remove('hidden');
+                }
+            }
+        }
+
+        function toggleLoginPasswordVisibility() {
+            const p = document.getElementById('login-password');
+            const icon = document.getElementById('login-eye-icon');
+            if (!p) return;
+            if (p.type === 'password') {
+                p.type = 'text';
+                if (icon) icon.className = 'fa-solid fa-eye-slash';
+            } else {
+                p.type = 'password';
+                if (icon) icon.className = 'fa-solid fa-eye';
+            }
+        }
+
+        function lockSystem() {
+            document.getElementById('login-username').value = '';
+            document.getElementById('login-password').value = '';
+            document.getElementById('login-modal').classList.remove('hidden');
+        }
+
+        function openPasswordModal() {
+            document.getElementById('old-pass-input').value = '';
+            document.getElementById('new-pass-input').value = '';
+            document.getElementById('pass-msg').classList.add('hidden');
+            document.getElementById('password-modal').classList.remove('hidden');
+        }
+        function closePasswordModal() {
+            document.getElementById('password-modal').classList.add('hidden');
+        }
+        function saveNewPassword() {
+            const oldP = document.getElementById('old-pass-input').value.trim();
+            const newP = document.getElementById('new-pass-input').value.trim();
+            const msg = document.getElementById('pass-msg');
+            if (oldP !== getAdminPassword()) {
+                msg.textContent = 'รหัสผ่านเดิมไม่ถูกต้อง';
+                msg.className = 'text-xs font-semibold text-rose-600';
+                msg.classList.remove('hidden');
+                return;
+            }
+            if (newP.length < 4) {
+                msg.textContent = 'รหัสผ่านใหม่ต้องมีอย่างน้อย 4 ตัวอักษร';
+                msg.className = 'text-xs font-semibold text-rose-600';
+                msg.classList.remove('hidden');
+                return;
+            }
+            localStorage.setItem(AUTH_KEY, newP);
+            closePasswordModal();
+            showToast('เปลี่ยนรหัสผ่านผู้ดูแลระบบเรียบร้อยแล้ว');
+        }
+
+        // ==========================================
+        // 2. ข้อมูลเริ่มต้นและโครงสร้างฐานข้อมูล
+        // ==========================================
+        const STORAGE_KEY = 'aamb_housing_data_v6';
+        const MAP_A4_WIDTH = 2400;
+        const MAP_A4_HEIGHT = 1697;
+
+        let currentZone = 'SP';
+        let currentZoom = 1;
+        let isEditMode = false;
+        let isSatellite = false;
+        let isSidebarCollapsed = false;
+        let searchFilter = '';
+        let editingBuildingId = null;
+        let moveInTarget = null;
+        let reenterTargetId = null;
+        let currentRequestFilter = 'ALL';
+
+        function toggleSidebar() {
+            isSidebarCollapsed = !isSidebarCollapsed;
+            const sidebar = document.getElementById('main-sidebar');
+            const icon = document.getElementById('sidebar-toggle-icon');
+            const text = document.getElementById('sidebar-toggle-text');
+            if (sidebar) {
+                if (isSidebarCollapsed) {
+                    sidebar.classList.add('hidden');
+                } else {
+                    sidebar.classList.remove('hidden');
+                }
+            }
+            if (icon) {
+                icon.className = isSidebarCollapsed ? 'fa-solid fa-angles-right' : 'fa-solid fa-angles-left';
+            }
+            if (text) {
+                text.textContent = isSidebarCollapsed ? 'เปิดแถบข้าง' : 'ย่อแถบข้าง';
+            }
+        }
+
+        function getTodayThaiDate() {
+            const d = new Date();
+            const dd = String(d.getDate()).padStart(2, '0');
+            const mm = String(d.getMonth() + 1).padStart(2, '0');
+            const yyyy = d.getFullYear() + 543;
+            return `${dd}/${mm}/${yyyy}`;
+        }
+
+        const BUILDING_TYPE_COLORS = {
+            'บ้านพักชั้นนายพัน': { bg: '#2563eb', border: '#1d4ed8', badge: 'bg-blue-600 text-white' },
+            'เรือนแถวนายทหารสัญญาบัตร': { bg: '#dc2626', border: '#b91c1c', badge: 'bg-red-600 text-white' },
+            'แฟลต': { bg: '#f59e0b', border: '#d97706', badge: 'bg-amber-400 text-slate-950' },
+            'เรือนแถวนายทหารประทวน': { bg: '#059669', border: '#047857', badge: 'bg-emerald-600 text-white' }
+        };
+
+        const ICON_LIBRARY = [
+            { icon: '🇹🇭', label: 'ธงชาติไทย' },
+            { icon: '✈️', label: 'เครื่องบิน' },
+            { icon: '🚁', label: 'เฮลิคอปเตอร์' },
+            { icon: '🌳', label: 'ต้นไม้ใหญ่' },
+            { icon: '🌲', label: 'ต้นสน' },
+            { icon: '🌴', label: 'ต้นปาล์ม' },
+            { icon: '🌿', label: 'สวนหย่อม' },
+            { icon: '🛡️', label: 'ป้อมยาม' },
+            { icon: '🚧', label: 'ประตูทางเข้า' },
+            { icon: '🚩', label: 'เสาธง' },
+            { icon: '🚗', label: 'รถยนต์' },
+            { icon: '🛻', label: 'รถกระบะ' },
+            { icon: '🚛', label: 'รถบรรทุกทหาร' },
+            { icon: '🏍️', label: 'รถจักรยานยนต์' },
+            { icon: '🅿️', label: 'ลานจอดรถ' },
+            { icon: '⚽', label: 'สนามกีฬา' },
+            { icon: '💧', label: 'สระน้ำ / แหล่งน้ำ' },
+            { icon: '🏪', label: 'ร้านค้าสวัสดิการ' },
+            { icon: '🍽️', label: 'โรงอาหาร' },
+            { icon: '⛩️', label: 'ศาลพระภูมิ' },
+            { icon: '🏢', label: 'อาคารสำนักงาน' },
+            { icon: '🏥', label: 'ห้องพยาบาล' },
+            { icon: '💡', label: 'เสาไฟส่องสว่าง' }
+        ];
+
+        function createDefaultData() {
+            const buildings = [];
+            // --- พื้นที่ ศป. (351 หลัง) ---
+            for (let i = 1; i <= 13; i++) {
+                const col = (i - 1) % 7;
+                const row = Math.floor((i - 1) / 7);
+                const code = `O-${String(i).padStart(2, '0')}`;
+                buildings.push({
+                    id: `SP_O_${i}`, zone: 'SP', code, name: `บ้านพักนายพัน ${String(i).padStart(2, '0')}`,
+                    buildingNumber: `นพ.${i}`, type: 'บ้านพักชั้นนายพัน',
+                    x: 110 + col * 130, y: 120 + row * 120, w: 86, h: 74, rot: 0,
+                    rooms: [{
+                        roomNo: `${code}-01`,
+                        status: i <= 10 ? 'OCCUPIED' : 'VACANT',
+                        occupant: i <= 10 ? `พ.ท.นายทหาร นายพัน ${i}` : '',
+                        unit: i <= 10 ? 'พัน.ซบร.บ.ทบ.' : '',
+                        role: i === 1 ? 'HEAD' : 'NONE',
+                        processStatus: 'NONE',
+                        processDate: '',
+                        swapTarget: '',
+                        note: ''
+                    }]
+                });
+            }
+
+            for (let b = 1; b <= 3; b++) {
+                const code = `C-${String(b).padStart(2, '0')}`;
+                const rooms = [];
+                for (let r = 1; r <= 6; r++) {
+                    const occ = (b === 1 && r === 1) ? 'ร.ท.ชาติชาย มั่นคง' : (r <= 5 ? `ร.อ.สัญญาบัตร ${b}-${r}` : '');
+                    rooms.push({
+                        roomNo: `${code}-${String(r).padStart(2, '0')}`,
+                        status: occ ? 'OCCUPIED' : 'VACANT',
+                        occupant: occ,
+                        unit: occ ? 'ร้อย.ซบร.ที่ 1' : '',
+                        role: r === 1 ? 'HEAD' : (r === 2 ? 'DEPUTY' : 'NONE'),
+                        processStatus: 'NONE',
+                        processDate: '',
+                        swapTarget: '',
+                        note: ''
+                    });
+                }
+                buildings.push({
+                    id: `SP_C_${b}`, zone: 'SP', code, name: `เรือนแถวสัญญาบัตร ${String(b).padStart(2, '0')}`,
+                    buildingNumber: `สบ.${b}`, type: 'เรือนแถวนายทหารสัญญาบัตร',
+                    x: 1080 + (b - 1) * 165, y: 120, w: 120, h: 210, rot: 0,
+                    rooms
+                });
+            }
+
+            for (let b = 1; b <= 24; b++) {
+                const col = (b - 1) % 8;
+                const row = Math.floor((b - 1) / 8);
+                const code = `B-${String(b).padStart(2, '0')}`;
+                const rooms = [];
+                for (let r = 1; r <= 10; r++) {
+                    const isOcc = r <= 7;
+                    rooms.push({
+                        roomNo: `${code}-${String(r).padStart(2, '0')}`,
+                        status: isOcc ? 'OCCUPIED' : 'VACANT',
+                        occupant: isOcc ? `จ.ส.อ.กำลังพล ${b}-${r}` : '',
+                        unit: isOcc ? 'พัน.ซบร.บ.ทบ.' : '',
+                        role: r === 1 ? 'HEAD' : (r === 2 ? 'DEPUTY' : 'NONE'),
+                        processStatus: (b === 5 && r === 2) ? 'RETURN' : 'NONE',
+                        processDate: (b === 5 && r === 2) ? getTodayThaiDate() : '',
+                        swapTarget: '',
+                        note: ''
+                    });
+                }
+                buildings.push({
+                    id: `SP_B_${b}`, zone: 'SP', code, name: `เรือนแถวประทวน ${String(b).padStart(2, '0')}`,
+                    buildingNumber: `ปท.${b}`, type: 'เรือนแถวนายทหารประทวน',
+                    x: 110 + col * 145, y: 420 + row * 215, w: 105, h: 175, rot: 0,
+                    rooms
+                });
+            }
+
+            for (let f = 1; f <= 2; f++) {
+                const code = `F-${String(f).padStart(2, '0')}`;
+                const rooms = [];
+                for (let r = 1; r <= 40; r++) {
+                    const isOcc = r <= 28;
+                    rooms.push({
+                        roomNo: `${code}-${String(r).padStart(2, '0')}`,
+                        status: isOcc ? 'OCCUPIED' : 'VACANT',
+                        occupant: isOcc ? `ส.อ.พักแฟลต ${f}-${r}` : '',
+                        unit: isOcc ? 'พัน.ซบร.บ.ทบ.' : '',
+                        role: r === 1 ? 'HEAD' : (r === 2 ? 'DEPUTY' : 'NONE'),
+                        processStatus: 'NONE',
+                        processDate: '',
+                        swapTarget: '',
+                        note: ''
+                    });
+                }
+                buildings.push({
+                    id: `SP_F_${f}`, zone: 'SP', code, name: `แฟลต ${String(f).padStart(2, '0')}`,
+                    buildingNumber: `ฟ.${f}`, type: 'แฟลต',
+                    x: 1320, y: 430 + (f - 1) * 290, w: 230, h: 210, rot: 0,
+                    rooms
+                });
+            }
+
+            // --- พื้นที่ ศบบ. (99 หลัง) ---
+            buildings.push({
+                id: 'SBB_O_1', zone: 'SBB', code: 'S-O1', name: 'บ้านพักนายพัน ศบบ.',
+                buildingNumber: 'ศบบ.1', type: 'บ้านพักชั้นนายพัน',
+                x: 160, y: 150, w: 110, h: 90, rot: 0,
+                rooms: [{
+                    roomNo: 'S-O1-01', status: 'OCCUPIED', occupant: 'พ.ท.ผู้บังคับหน่วย ศบบ.',
+                    unit: 'พัน.ซบร.บ.ทบ.', role: 'HEAD', processStatus: 'NONE', processDate: '', swapTarget: '', note: ''
+                }]
+            });
+
+            const sbbOfficerRooms = [];
+            for (let r = 1; r <= 8; r++) {
+                const isOcc = r <= 6;
+                sbbOfficerRooms.push({
+                    roomNo: `S-C1-${String(r).padStart(2, '0')}`,
+                    status: isOcc ? 'OCCUPIED' : 'VACANT',
+                    occupant: isOcc ? `ร.อ.นายทหาร ศบบ.${r}` : '',
+                    unit: isOcc ? 'พัน.ซบร.บ.ทบ.' : '',
+                    role: r === 1 ? 'HEAD' : 'NONE',
+                    processStatus: 'NONE', processDate: '', swapTarget: '', note: ''
+                });
+            }
+            buildings.push({
+                id: 'SBB_C_1', zone: 'SBB', code: 'S-C1', name: 'เรือนแถวสัญญาบัตร ศบบ.',
+                buildingNumber: 'ศบบ.2', type: 'เรือนแถวนายทหารสัญญาบัตร',
+                x: 340, y: 150, w: 160, h: 190, rot: 0,
+                rooms: sbbOfficerRooms
+            });
+
+            for (let b = 1; b <= 9; b++) {
+                const col = (b - 1) % 5;
+                const row = Math.floor((b - 1) / 5);
+                const code = `S-B${b}`;
+                const rooms = [];
+                for (let r = 1; r <= 10; r++) {
+                    const isOcc = r <= 7;
+                    rooms.push({
+                        roomNo: `${code}-${String(r).padStart(2, '0')}`,
+                        status: isOcc ? 'OCCUPIED' : 'VACANT',
+                        occupant: isOcc ? `จ.ส.อ.ศบบ. ${b}-${r}` : '',
+                        unit: isOcc ? 'พัน.ซบร.บ.ทบ.' : '',
+                        role: r === 1 ? 'HEAD' : (r === 2 ? 'DEPUTY' : 'NONE'),
+                        processStatus: 'NONE', processDate: '', swapTarget: '', note: ''
+                    });
+                }
+                buildings.push({
+                    id: `SBB_B_${b}`, zone: 'SBB', code, name: `เรือนแถวประทวน ศบบ.${b}`,
+                    buildingNumber: `ศบบ.${b + 2}`, type: 'เรือนแถวนายทหารประทวน',
+                    x: 160 + col * 240, y: 420 + row * 280, w: 145, h: 200, rot: 0,
+                    rooms
+                });
+            }
+
+            const envItems = [
+                { id: 'env_road_1', zone: 'SP', kind: 'ROAD', x: 60, y: 365, w: 2240, h: 36, rot: 0, label: 'ถนนสายหลักพื้นที่ ศป.' },
+                { id: 'env_road_2', zone: 'SP', kind: 'ROAD', x: 1265, y: 90, w: 36, h: 1480, rot: 0, label: 'ถนนเชื่อมโซนแฟลต' },
+                { id: 'env_park_1', zone: 'SP', kind: 'FOREST', x: 1320, y: 120, w: 230, h: 210, rot: 0, label: 'สวนหย่อมและลานออกกำลังกาย' },
+                { id: 'env_ic_1', zone: 'SP', kind: 'ICON', icon: '🇹🇭', x: 1410, y: 165, w: 60, h: 60, rot: 0, label: 'เสาธงชาติไทย' },
+                { id: 'env_ic_2', zone: 'SP', kind: 'ICON', icon: '✈️', x: 1350, y: 245, w: 65, h: 65, rot: 0, label: 'อนุสรณ์เครื่องบิน' },
+                { id: 'env_ic_3', zone: 'SP', kind: 'ICON', icon: '🛡️', x: 75, y: 340, w: 54, h: 54, rot: 0, label: 'ป้อมยามทางเข้า' },
+                { id: 'env_ic_4', zone: 'SP', kind: 'ICON', icon: '🌳', x: 1480, y: 245, w: 54, h: 54, rot: 0, label: 'ต้นไม้ใหญ่' },
+                { id: 'env_sbb_road', zone: 'SBB', kind: 'ROAD', x: 100, y: 365, w: 2150, h: 36, rot: 0, label: 'ถนนหลักพื้นที่ ศบบ.' },
+                { id: 'env_sbb_ic1', zone: 'SBB', kind: 'ICON', icon: '🇹🇭', x: 600, y: 170, w: 60, h: 60, rot: 0, label: 'ธงชาติไทย ศบบ.' },
+                { id: 'env_sbb_ic2', zone: 'SBB', kind: 'ICON', icon: '✈️', x: 720, y: 170, w: 65, h: 65, rot: 0, label: 'เครื่องบิน ศบบ.' },
+                { id: 'env_sbb_ic3', zone: 'SBB', kind: 'ICON', icon: '🛡️', x: 110, y: 340, w: 54, h: 54, rot: 0, label: 'ป้อมยาม ศบบ.' }
+            ];
+
+            const movedOutHistory = [
+                {
+                    id: 'MO_1',
+                    name: 'ส.อ.เกรียงไกร พัฒนากุล',
+                    unit: 'พัน.ซบร.บ.ทบ.',
+                    prevRoom: 'พื้นที่ ศป. • B-03 ห้อง B03-08',
+                    moveOutDate: '01/11/2569',
+                    reason: 'ย้ายไปปฏิบัติราชการต่างจังหวัด (ขอคืนห้องชั่วคราว)'
+                }
+            ];
+
+            return { buildings, envItems, movedOutHistory };
+        }
+
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return createDefaultData();
+                const parsed = JSON.parse(raw);
+                if (!parsed || !Array.isArray(parsed.buildings) || parsed.buildings.length === 0) {
+                    return createDefaultData();
+                }
+                parsed.buildings.forEach(b => {
+                    if (b.type === 'เรือนแถวชั้นนายร้อย') b.type = 'เรือนแถวนายทหารสัญญาบัตร';
+                    if (b.type === 'เรือนแถวชั้นนายสิบ') b.type = 'เรือนแถวนายทหารประทวน';
+                    if (typeof b.buildingNumber === 'undefined') b.buildingNumber = '';
+                });
+                if (!Array.isArray(parsed.envItems)) parsed.envItems = [];
+                if (!Array.isArray(parsed.movedOutHistory)) parsed.movedOutHistory = [];
+                return parsed;
+            } catch (e) {
+                return createDefaultData();
+            }
+        }
+
+        let appData = loadState();
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+            } catch (e) {
+                console.error('Save error:', e);
+            }
+        }
+
+        function showToast(msg) {
+            const box = document.getElementById('toast-box');
+            const txt = document.getElementById('toast-text');
+            if (!box || !txt) return;
+            txt.textContent = msg;
+            box.classList.remove('hidden');
+            box.classList.add('flex');
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => {
+                box.classList.add('hidden');
+                box.classList.remove('flex');
+            }, 3000);
+        }
+
+        // ==========================================
+        // 3. การเรนเดอร์แผนผัง สภาพแวดล้อม และยอดสรุป
+        // ==========================================
+        function switchZone(zone) {
+            currentZone = zone;
+            const btnSp = document.getElementById('tab-zone-sp');
+            const btnSbb = document.getElementById('tab-zone-sbb');
+            if (btnSp && btnSbb) {
+                if (zone === 'SP') {
+                    btnSp.className = 'px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 text-white shadow transition';
+                    btnSbb.className = 'px-4 py-2 rounded-xl text-xs font-bold text-slate-300 hover:bg-white/10 transition';
+                } else {
+                    btnSbb.className = 'px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 text-white shadow transition';
+                    btnSp.className = 'px-4 py-2 rounded-xl text-xs font-bold text-slate-300 hover:bg-white/10 transition';
+                }
+            }
+            refreshAllViews();
+        }
+
+        function refreshAllViews() {
+            updateSidebarStats();
+            renderMapEnv();
+            renderMapBuildings();
+        }
+
+        function updateSidebarStats() {
+            let totalRooms = 0, occupiedRooms = 0, vacantRooms = 0, repairRooms = 0;
+            let spTotal = 0, spOcc = 0, sbbTotal = 0, sbbOcc = 0;
+            let reqCount = 0, retCount = 0, swapCount = 0;
+            const recentRequests = [];
+
+            appData.buildings.forEach(b => {
+                b.rooms.forEach(r => {
+                    totalRooms++;
+                    if (b.zone === 'SP') spTotal++; else sbbTotal++;
+
+                    if (r.status === 'OCCUPIED') {
+                        occupiedRooms++;
+                        if (b.zone === 'SP') spOcc++; else sbbOcc++;
+                    } else if (r.status === 'REPAIR') {
+                        repairRooms++;
+                    } else {
+                        vacantRooms++;
+                    }
+
+                    if (r.processStatus === 'REQUEST') {
+                        reqCount++;
+                        recentRequests.push({ b, r, type: 'ขอบ้านพัก' });
+                    } else if (r.processStatus === 'RETURN') {
+                        retCount++;
+                        recentRequests.push({ b, r, type: 'คืนบ้านพัก' });
+                    } else if (r.processStatus === 'SWAP') {
+                        swapCount++;
+                        recentRequests.push({ b, r, type: 'สับเปลี่ยน' });
+                    }
+                });
+            });
+
+            const setTxt = (id, val) => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = val;
+            };
+
+            setTxt('stat-total-summary', `รวม 2 พื้นที่ (ศป.+ศบบ.) พัก ${occupiedRooms} / ${totalRooms} หลัง`);
+            setTxt('stat-occupied', `${occupiedRooms} หลัง`);
+            setTxt('stat-vacant', `${vacantRooms} หลัง`);
+            setTxt('stat-repair', `${repairRooms} หลัง`);
+            setTxt('stat-sp-count', `${spOcc}/${spTotal}`);
+            setTxt('stat-sbb-count', `${sbbOcc}/${sbbTotal}`);
+
+            setTxt('badge-req-count', reqCount);
+            setTxt('badge-ret-count', retCount);
+            setTxt('badge-swap-count', swapCount);
+            setTxt('top-req-total', reqCount + retCount + swapCount);
+
+            const recentList = document.getElementById('sidebar-recent-requests');
+            if (recentList) {
+                if (recentRequests.length === 0) {
+                    recentList.innerHTML = `<div class="text-xs text-slate-400 text-center py-2">ไม่มีรายการคำร้องค้างดำเนินการ</div>`;
+                } else {
+                    recentList.innerHTML = recentRequests.slice(0, 4).map(item => `
+                        <div onclick="openBuildingModal('${item.b.id}')" class="p-2 rounded-xl bg-white border border-slate-200 hover:border-blue-400 cursor-pointer transition flex items-center justify-between gap-2 text-xs">
+                            <div class="truncate">
+                                <span class="font-bold text-slate-800">${item.r.occupant || item.r.roomNo}</span>
+                                <div class="text-[11px] text-slate-500">${item.b.code} • ${item.type} ${item.r.swapTarget ? '→ ' + item.r.swapTarget : ''}</div>
+                            </div>
+                            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 shrink-0">${item.r.processDate || ''}</span>
+                        </div>
+                    `).join('');
+                }
+            }
+        }
+
+        function renderMapEnv() {
+            const layer = document.getElementById('map-env-layer');
+            if (!layer) return;
+            const items = appData.envItems.filter(it => it.zone === currentZone);
+            layer.innerHTML = items.map(it => {
+                const editRing = isEditMode ? 'ring-2 ring-dashed ring-amber-400 cursor-move' : '';
+                const delBtn = isEditMode ? `<button onclick="event.stopPropagation(); deleteEnvItem('${it.id}')" class="absolute -top-2.5 -right-2.5 w-6 h-6 rounded-full bg-rose-600 text-white text-xs font-bold shadow flex items-center justify-center z-30">×</button>` : '';
+                const resizeHandle = isEditMode ? `<div onmousedown="startEnvResize(event, '${it.id}')" class="absolute -bottom-1.5 -right-1.5 w-4 h-4 rounded bg-sky-500 border-2 border-white cursor-nwse-resize z-30"></div>` : '';
+
+                if (it.kind === 'ROAD') {
+                    return `
+                        <div data-env-id="${it.id}" onmousedown="startEnvDrag(event, '${it.id}')"
+                             style="left:${it.x}px; top:${it.y}px; width:${it.w}px; height:${it.h}px; transform:rotate(${it.rot || 0}deg);"
+                             class="env-item absolute bg-slate-400/85 border-y-2 border-dashed border-white/80 rounded-lg flex items-center justify-center ${editRing}">
+                            <span class="text-[10px] font-bold text-white drop-shadow pointer-events-none">${it.label || ''}</span>
+                            ${delBtn}${resizeHandle}
+                        </div>`;
+                } else if (it.kind === 'FOREST' || it.kind === 'DIRT') {
+                    const bgClass = it.kind === 'FOREST' ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-800' : 'bg-amber-700/15 border-amber-700/40 text-amber-900';
+                    return `
+                        <div data-env-id="${it.id}" onmousedown="startEnvDrag(event, '${it.id}')"
+                             style="left:${it.x}px; top:${it.y}px; width:${it.w}px; height:${it.h}px; transform:rotate(${it.rot || 0}deg);"
+                             class="env-item absolute ${bgClass} border-2 border-dashed rounded-2xl p-2 flex items-start justify-center ${editRing}">
+                            <span class="text-[11px] font-bold bg-white/80 px-2 py-0.5 rounded-full pointer-events-none">${it.label || ''}</span>
+                            ${delBtn}${resizeHandle}
+                        </div>`;
+                } else {
+                    return `
+                        <div data-env-id="${it.id}" onmousedown="startEnvDrag(event, '${it.id}')"
+                             style="left:${it.x}px; top:${it.y}px; width:${it.w}px; height:${it.h}px; transform:rotate(${it.rot || 0}deg);"
+                             class="env-item absolute flex flex-col items-center justify-center select-none ${editRing}">
+                            <span class="text-3xl drop-shadow pointer-events-none">${it.icon || '📍'}</span>
+                            ${it.label ? `<span class="mt-0.5 text-[10px] font-bold text-slate-800 bg-white/90 px-1.5 py-0.5 rounded-full shadow-sm whitespace-nowrap pointer-events-none">${it.label}</span>` : ''}
+                            ${delBtn}${resizeHandle}
+                        </div>`;
+                }
+            }).join('');
+        }
+
+        function renderMapBuildings() {
+            const layer = document.getElementById('map-buildings-layer');
+            if (!layer) return;
+            const list = appData.buildings.filter(b => b.zone === currentZone);
+            const q = searchFilter.trim().toLowerCase();
+
+            layer.innerHTML = list.map(b => {
+                const occCount = b.rooms.filter(r => r.status === 'OCCUPIED').length;
+                const totCount = b.rooms.length;
+                const colors = BUILDING_TYPE_COLORS[b.type] || BUILDING_TYPE_COLORS['เรือนแถวนายทหารประทวน'];
+
+                const isMatch = q && (
+                    b.code.toLowerCase().includes(q) ||
+                    b.name.toLowerCase().includes(q) ||
+                    (b.buildingNumber && b.buildingNumber.toLowerCase().includes(q)) ||
+                    b.rooms.some(r => (r.occupant && r.occupant.toLowerCase().includes(q)) || r.roomNo.toLowerCase().includes(q))
+                );
+
+                const bNumPrefix = b.buildingNumber ? `[${b.buildingNumber}] ` : '';
+                const editClass = isEditMode ? 'ring-2 ring-dashed ring-amber-400 cursor-move' : 'cursor-pointer hover:scale-[1.03]';
+                const matchClass = isMatch ? 'ring-4 ring-yellow-400 scale-105 z-30' : '';
+
+                const editControls = isEditMode ? `
+                    <button onclick="event.stopPropagation(); quickToggleBuildingOrientation('${b.id}')" title="สลับแนวตั้ง/แนวนอน" class="absolute -top-3 -left-3 w-7 h-7 rounded-full bg-emerald-600 text-white text-xs shadow-md flex items-center justify-center z-30 hover:bg-emerald-700">
+                        <i class="fa-solid fa-right-left"></i>
+                    </button>
+                    <button onclick="event.stopPropagation(); deleteBuildingById('${b.id}')" title="ลบอาคารนี้" class="absolute -top-3 -right-3 w-7 h-7 rounded-full bg-rose-600 text-white text-sm font-bold shadow-md flex items-center justify-center z-30 hover:bg-rose-700">
+                        ×
+                    </button>
+                    <div onmousedown="startBuildingRotate(event, '${b.id}')" title="ลากเพื่อหมุนองศา" class="absolute top-1/2 -right-4 -translate-y-1/2 w-5 h-5 rounded-full bg-orange-500 border-2 border-white shadow cursor-grab z-30"></div>
+                    <div onmousedown="startBuildingResize(event, '${b.id}')" title="ลากเพื่อย่อ/ขยาย" class="absolute -bottom-2 -right-2 w-5 h-5 rounded bg-sky-500 border-2 border-white shadow cursor-nwse-resize z-30"></div>
+                ` : '';
+
+                return `
+                    <div data-bldg-id="${b.id}"
+                         onmousedown="startBuildingDrag(event, '${b.id}')"
+                         onclick="if(!window._justDragged) openBuildingModal('${b.id}')"
+                         style="left:${b.x}px; top:${b.y}px; width:${b.w}px; height:${b.h}px; transform:rotate(${b.rot || 0}deg); background-color:${colors.bg}; border-color:${colors.border};"
+                         class="building-box absolute rounded-2xl border-2 text-white shadow-lg flex flex-col items-center justify-center p-1.5 transition-transform select-none ${editClass} ${matchClass}">
+                        <div class="absolute -top-7 left-1/2 -translate-x-1/2 bg-white/95 text-slate-800 border border-slate-300 px-2.5 py-0.5 rounded-full text-[11px] font-bold shadow whitespace-nowrap pointer-events-none">
+                            ${bNumPrefix}${b.name}
+                        </div>
+                        <div class="text-xs sm:text-sm font-extrabold tracking-tight drop-shadow pointer-events-none">${b.code}</div>
+                        <div class="text-[11px] font-bold bg-black/25 px-2 py-0.5 rounded-full mt-0.5 pointer-events-none">${occCount}/${totCount}</div>
+                        ${editControls}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // ==========================================
+        // 4. การซูมและลากเลื่อนแผนผัง (Zoom & Pan)
+        // ==========================================
+        function adjustZoom(delta, focalClientX = null, focalClientY = null) {
+            const sc = document.getElementById('map-scroll-container');
+            if (!sc) return;
+            const prevZoom = currentZoom;
+            const nextZoom = Math.min(2.5, Math.max(0.3, Number((currentZoom + delta).toFixed(2))));
+            if (Math.abs(nextZoom - prevZoom) < 0.001) return;
+
+            const rect = sc.getBoundingClientRect();
+            const offsetX = focalClientX !== null ? (focalClientX - rect.left) : (sc.clientWidth / 2);
+            const offsetY = focalClientY !== null ? (focalClientY - rect.top) : (sc.clientHeight / 2);
+
+            const contentX = (sc.scrollLeft + offsetX) / prevZoom;
+            const contentY = (sc.scrollTop + offsetY) / prevZoom;
+
+            currentZoom = nextZoom;
+            applyZoom();
+
+            sc.scrollLeft = Math.max(0, contentX * currentZoom - offsetX);
+            sc.scrollTop = Math.max(0, contentY * currentZoom - offsetY);
+        }
+
+        function resetZoom() {
+            currentZoom = 1;
+            applyZoom();
+            const sc = document.getElementById('map-scroll-container');
+            if (sc) {
+                sc.scrollTop = 0;
+                sc.scrollLeft = 0;
+            }
+        }
+
+        function fitA4ToScreen() {
+            const sc = document.getElementById('map-scroll-container');
+            if (!sc) return;
+            const availW = Math.max(300, sc.clientWidth - 40);
+            const availH = Math.max(220, sc.clientHeight - 40);
+            const scaleW = availW / MAP_A4_WIDTH;
+            const scaleH = availH / MAP_A4_HEIGHT;
+            currentZoom = Math.max(0.3, Math.min(1.5, Number(Math.min(scaleW, scaleH).toFixed(2))));
+            applyZoom();
+            sc.scrollTop = 0;
+            sc.scrollLeft = 0;
+        }
+
+        function applyZoom() {
+            const canvas = document.getElementById('map-canvas');
+            const zoomText = document.getElementById('zoom-level-text');
+            if (canvas) {
+                canvas.style.transform = `scale(${currentZoom})`;
+                canvas.style.width = `${MAP_A4_WIDTH}px`;
+                canvas.style.height = `${MAP_A4_HEIGHT}px`;
+                canvas.style.marginRight = `${Math.round(MAP_A4_WIDTH * (currentZoom - 1))}px`;
+                canvas.style.marginBottom = `${Math.round(MAP_A4_HEIGHT * (currentZoom - 1))}px`;
+            }
+            if (zoomText) {
+                zoomText.textContent = `${Math.round(currentZoom * 100)}%`;
+            }
+        }
+
+        function handleMapSearch(val) {
+            searchFilter = val || '';
+            renderMapBuildings();
+        }
+
+        function toggleSatelliteView() {
+            isSatellite = !isSatellite;
+            const sc = document.getElementById('map-scroll-container');
+            const btn = document.getElementById('btn-satellite');
+            if (sc) {
+                if (isSatellite) {
+                    sc.classList.remove('map-grid-bg');
+                    sc.style.backgroundColor = '#1e293b';
+                } else {
+                    sc.classList.add('map-grid-bg');
+                    sc.style.backgroundColor = '';
+                }
+            }
+            if (btn) {
+                btn.classList.toggle('bg-amber-500', isSatellite);
+                btn.classList.toggle('text-slate-900', isSatellite);
+            }
+        }
+
+        // ==========================================
+        // 5. โหมดขยับแปลน (เพิ่ม/ลบ/ลาก/หมุน/ขยายอาคารและสภาพแวดล้อม)
+        // ==========================================
+        function toggleEditMode() {
+            isEditMode = !isEditMode;
+            const btn = document.getElementById('btn-edit-mode');
+            const toolbar = document.getElementById('edit-tools-bar');
+            if (btn) {
+                btn.classList.toggle('bg-amber-500', isEditMode);
+                btn.classList.toggle('text-slate-900', isEditMode);
+            }
+            if (toolbar) {
+                toolbar.classList.toggle('hidden', !isEditMode);
+                toolbar.classList.toggle('flex', isEditMode);
+            }
+            renderMapEnv();
+            renderMapBuildings();
+            showToast(isEditMode ? 'เปิดโหมดขยับแปลน: ลากย้าย หมุน หรือขยายวัตถุได้ทันที' : 'ปิดโหมดขยับแปลนแล้ว');
+        }
+
+        function addNewBuilding() {
+            openAddBuildingModal();
+        }
+
+        function openAddBuildingModal() {
+            const count = appData.buildings.filter(b => b.zone === currentZone).length + 1;
+            const defaultCode = currentZone === 'SP' ? `N-${String(count).padStart(2, '0')}` : `S-N${count}`;
+            document.getElementById('add-bldg-zone-label').textContent = currentZone === 'SP' ? 'เพิ่มลงใน: พื้นที่ ศป.' : 'เพิ่มลงใน: พื้นที่ ศบบ.';
+            document.getElementById('new-bldg-code').value = defaultCode;
+            document.getElementById('new-bldg-number').value = `อ.${count}`;
+            document.getElementById('new-bldg-name').value = `เรือนแถวใหม่ ${count}`;
+            document.getElementById('new-bldg-type').value = 'เรือนแถวนายทหารประทวน';
+            document.getElementById('new-bldg-room-count').value = 10;
+            updateNewBuildingRoomPreview();
+            document.getElementById('add-building-modal').classList.remove('hidden');
+        }
+
+        function closeAddBuildingModal() {
+            document.getElementById('add-building-modal').classList.add('hidden');
+        }
+
+        function setNewBuildingRoomCount(num) {
+            const inp = document.getElementById('new-bldg-room-count');
+            if (inp) {
+                inp.value = num;
+                if (num === 1) {
+                    document.getElementById('new-bldg-type').value = 'บ้านพักชั้นนายพัน';
+                } else if (num >= 30) {
+                    document.getElementById('new-bldg-type').value = 'แฟลต';
+                }
+                updateNewBuildingRoomPreview();
+            }
+        }
+
+        function updateNewBuildingRoomPreview() {
+            const code = (document.getElementById('new-bldg-code')?.value || 'N-01').trim() || 'N-01';
+            let rCount = parseInt(document.getElementById('new-bldg-room-count')?.value, 10);
+            if (isNaN(rCount) || rCount < 1) rCount = 1;
+            if (rCount > 120) rCount = 120;
+
+            const firstRoom = `${code}-01`;
+            const lastRoom = `${code}-${String(rCount).padStart(2, '0')}`;
+            const rangeEl = document.getElementById('new-bldg-preview-range');
+            const totalEl = document.getElementById('new-bldg-preview-total');
+            if (rangeEl) rangeEl.textContent = rCount === 1 ? firstRoom : `${firstRoom} ถึง ${lastRoom}`;
+            if (totalEl) totalEl.textContent = `รวม ${rCount} ห้อง`;
+        }
+
+        function confirmAddNewBuilding() {
+            const code = document.getElementById('new-bldg-code').value.trim();
+            const name = document.getElementById('new-bldg-name').value.trim();
+            const bNumber = document.getElementById('new-bldg-number').value.trim();
+            const bType = document.getElementById('new-bldg-type').value;
+            let roomCount = parseInt(document.getElementById('new-bldg-room-count').value, 10);
+
+            if (!code || !name) {
+                showToast('กรุณาระบุรหัสและชื่ออาคารให้ครบถ้วน');
+                return;
+            }
+            if (isNaN(roomCount) || roomCount < 1) roomCount = 1;
+            if (roomCount > 120) roomCount = 120;
+
+            const rooms = [];
+            for (let i = 1; i <= roomCount; i++) {
+                rooms.push({
+                    roomNo: `${code}-${String(i).padStart(2, '0')}`,
+                    status: 'VACANT',
+                    occupant: '',
+                    unit: '',
+                    role: 'NONE',
+                    processStatus: 'NONE',
+                    processDate: '',
+                    swapTarget: '',
+                    note: ''
+                });
+            }
+
+            // ปรับขนาดกรอบตึกให้สอดคล้องกับจำนวนห้อง
+            let w = 115, h = 165;
+            if (roomCount === 1) { w = 90; h = 76; }
+            else if (roomCount >= 25) { w = 220; h = 200; }
+            else if (roomCount >= 12) { w = 135; h = 190; }
+
+            const newB = {
+                id: `${currentZone}_NEW_${Date.now()}`,
+                zone: currentZone,
+                code,
+                name,
+                buildingNumber: bNumber,
+                type: bType,
+                x: 360,
+                y: 260,
+                w,
+                h,
+                rot: 0,
+                rooms
+            };
+
+            appData.buildings.push(newB);
+            saveState();
+            refreshAllViews();
+            closeAddBuildingModal();
+            showToast(`สร้างอาคาร ${code} (${name}) จำนวน ${roomCount} ห้อง เรียบร้อยแล้ว`);
+        }
+
+        function addEnvItem(kind) {
+            const newItem = {
+                id: `env_${Date.now()}`,
+                zone: currentZone,
+                kind,
+                x: 400, y: 300,
+                w: kind === 'ROAD' ? 320 : 180,
+                h: kind === 'ROAD' ? 36 : 140,
+                rot: 0,
+                label: kind === 'ROAD' ? 'ถนนเส้นใหม่' : (kind === 'FOREST' ? 'พื้นที่สีเขียว' : 'ลานดิน / ลานฝึก')
+            };
+            appData.envItems.push(newItem);
+            saveState();
+            renderMapEnv();
+        }
+
+        function openIconPickerModal() {
+            const grid = document.getElementById('icon-picker-grid');
+            document.getElementById('custom-icon-label').value = '';
+            grid.innerHTML = ICON_LIBRARY.map(item => `
+                <button type="button" onclick="placeIconOnMap('${item.icon}', '${item.label}')" class="p-3 rounded-2xl border border-slate-200 hover:border-blue-500 hover:bg-blue-50 flex flex-col items-center gap-1 transition">
+                    <span class="text-2xl">${item.icon}</span>
+                    <span class="text-[11px] font-bold text-slate-700 text-center">${item.label}</span>
+                </button>
+            `).join('');
+            document.getElementById('icon-picker-modal').classList.remove('hidden');
+        }
+        function closeIconPickerModal() {
+            document.getElementById('icon-picker-modal').classList.add('hidden');
+        }
+        function placeIconOnMap(icon, defaultLabel) {
+            const customLabel = document.getElementById('custom-icon-label').value.trim();
+            appData.envItems.push({
+                id: `icon_${Date.now()}`,
+                zone: currentZone,
+                kind: 'ICON',
+                icon,
+                x: 450, y: 300, w: 64, h: 64, rot: 0,
+                label: customLabel || defaultLabel
+            });
+            saveState();
+            renderMapEnv();
+            closeIconPickerModal();
+            showToast(`วางไอคอน "${customLabel || defaultLabel}" ลงบนผังแล้ว`);
+        }
+
+        function deleteEnvItem(id) {
+            appData.envItems = appData.envItems.filter(it => it.id !== id);
+            saveState();
+            renderMapEnv();
+        }
+
+        function deleteBuildingById(id) {
+            appData.buildings = appData.buildings.filter(b => b.id !== id);
+            saveState();
+            refreshAllViews();
+            showToast('ลบอาคารออกจากแผนผังแล้ว');
+        }
+
+        function quickToggleBuildingOrientation(id) {
+            const b = appData.buildings.find(x => x.id === id);
+            if (!b) return;
+            const tmp = b.w;
+            b.w = b.h;
+            b.h = tmp;
+            saveState();
+            renderMapBuildings();
+        }
+
+        function startBuildingDrag(e, id) {
+            if (!isEditMode || e.button !== 0) return;
+            e.stopPropagation();
+            const b = appData.buildings.find(x => x.id === id);
+            if (!b) return;
+            const startX = e.clientX, startY = e.clientY, origX = b.x, origY = b.y;
+            window._justDragged = false;
+            const onMove = (ev) => {
+                const dx = (ev.clientX - startX) / currentZoom;
+                const dy = (ev.clientY - startY) / currentZoom;
+                if (Math.abs(dx) > 3 || Math.abs(dy) > 3) window._justDragged = true;
+                b.x = Math.max(0, Math.round(origX + dx));
+                b.y = Math.max(0, Math.round(origY + dy));
+                renderMapBuildings();
+            };
+            const onUp = () => {
+                window.removeEventListener('mousemove', onMove);
+                window.removeEventListener('mouseup', onUp);
+                saveState();
+                setTimeout(() => { window._justDragged = false; }, 50);
+            };
+            window.addEventListener('mousemove', onMove);
+            window.addEventListener('mouseup', onUp);
+        }
+
+        function startBuildingResize(e, id) {
+            e.stopPropagation();
+            const b = appData.buildings.find(x => x.id === id);
+            if (!b) return;
+            const startX = e.clientX, startY = e.clientY, origW = b.w, origH = b.h;
+            const onMove = (ev) => {
+                b.w = Math.max(50, Math.round(origW + (ev.clientX - startX) / currentZoom));
+                b.h = Math.max(50, Math.round(origH + (ev.clientY - startY) / currentZoom));
+                renderMapBuildings();
+            };
+            const onUp = () => {
+                window.removeEventListener('mousemove', onMove);
+                window.removeEventListener('mouseup', onUp);
+                saveState();
+            };
+            window.addEventListener('mousemove', onMove);
+            window.addEventListener('mouseup', onUp);
+        }
+
+        function startBuildingRotate(e, id) {
+            e.stopPropagation();
+            const b = appData.buildings.find(x => x.id === id);
+            if (!b) return;
+            const startY = e.clientY, origRot = b.rot || 0;
+            const onMove = (ev) => {
+                b.rot = Math.round(origRot + (ev.clientY - startY));
+                renderMapBuildings();
+            };
+            const onUp = () => {
+                window.removeEventListener('mousemove', onMove);
+                window.removeEventListener('mouseup', onUp);
+                saveState();
+            };
+            window.addEventListener('mousemove', onMove);
+            window.addEventListener('mouseup', onUp);
+        }
+
+        function startEnvDrag(e, id) {
+            if (!isEditMode || e.button !== 0) return;
+            e.stopPropagation();
+            const it = appData.envItems.find(x => x.id === id);
+            if (!it) return;
+            const startX = e.clientX, startY = e.clientY, origX = it.x, origY = it.y;
+            const onMove = (ev) => {
+                it.x = Math.max(0, Math.round(origX + (ev.clientX - startX) / currentZoom));
+                it.y = Math.max(0, Math.round(origY + (ev.clientY - startY) / currentZoom));
+                renderMapEnv();
+            };
+            const onUp = () => {
+                window.removeEventListener('mousemove', onMove);
+                window.removeEventListener('mouseup', onUp);
+                saveState();
+            };
+            window.addEventListener('mousemove', onMove);
+            window.addEventListener('mouseup', onUp);
+        }
+
+        function startEnvResize(e, id) {
+            e.stopPropagation();
+            const it = appData.envItems.find(x => x.id === id);
+            if (!it) return;
+            const startX = e.clientX, startY = e.clientY, origW = it.w, origH = it.h;
+            const onMove = (ev) => {
+                it.w = Math.max(24, Math.round(origW + (ev.clientX - startX) / currentZoom));
+                it.h = Math.max(24, Math.round(origH + (ev.clientY - startY) / currentZoom));
+                renderMapEnv();
+            };
+            const onUp = () => {
+                window.removeEventListener('mousemove', onMove);
+                window.removeEventListener('mouseup', onUp);
+                saveState();
+            };
+            window.addEventListener('mousemove', onMove);
+            window.addEventListener('mouseup', onUp);
+        }
+
+        // ==========================================
+        // 6. หน้าต่างจัดการรายห้องในอาคาร (Building Modal)
+        // ==========================================
+        function openBuildingModal(id) {
+            const b = appData.buildings.find(x => x.id === id);
+            if (!b) return;
+            editingBuildingId = id;
+
+            document.getElementById('modal-bldg-badge').textContent = b.code;
+            document.getElementById('modal-bldg-title').textContent = `${b.buildingNumber ? '[' + b.buildingNumber + '] ' : ''}${b.name}`;
+            document.getElementById('modal-bldg-subtitle').textContent = `${b.zone === 'SP' ? 'พื้นที่ ศป.' : 'พื้นที่ ศบบ.'} • ${b.type} • จำนวน ${b.rooms.length} ห้อง`;
+
+            document.getElementById('input-code').value = b.code;
+            document.getElementById('input-name').value = b.name;
+            document.getElementById('input-building-number').value = b.buildingNumber || '';
+            document.getElementById('input-type').value = b.type;
+
+            updateOrientationButtons(b.w <= b.h ? 'vertical' : 'horizontal');
+            renderModalRoomsTable(b);
+            document.getElementById('building-modal').classList.remove('hidden');
+        }
+
+        function closeBuildingModal() {
+            editingBuildingId = null;
+            document.getElementById('building-modal').classList.add('hidden');
+        }
+
+        function deleteBuildingFromModal() {
+            if (!editingBuildingId) return;
+            const id = editingBuildingId;
+            closeBuildingModal();
+            deleteBuildingById(id);
+        }
+
+        function updateOrientationButtons(orient) {
+            const btnV = document.getElementById('btn-orient-v');
+            const btnH = document.getElementById('btn-orient-h');
+            if (!btnV || !btnH) return;
+            if (orient === 'vertical') {
+                btnV.className = 'py-2 px-2 rounded-xl border border-blue-600 bg-blue-600 text-white text-xs font-bold transition flex items-center justify-center gap-1';
+                btnH.className = 'py-2 px-2 rounded-xl border border-slate-300 bg-white text-slate-600 text-xs font-bold transition flex items-center justify-center gap-1';
+            } else {
+                btnH.className = 'py-2 px-2 rounded-xl border border-blue-600 bg-blue-600 text-white text-xs font-bold transition flex items-center justify-center gap-1';
+                btnV.className = 'py-2 px-2 rounded-xl border border-slate-300 bg-white text-slate-600 text-xs font-bold transition flex items-center justify-center gap-1';
+            }
+        }
+
+        function setModalBuildingOrientation(orient) {
+            const b = appData.buildings.find(x => x.id === editingBuildingId);
+            if (!b) return;
+            const minSide = Math.min(b.w || 100, b.h || 160);
+            const maxSide = Math.max(b.w || 100, b.h || 160);
+            if (orient === 'vertical') {
+                b.w = minSide;
+                b.h = maxSide;
+            } else {
+                b.w = maxSide;
+                b.h = minSide;
+            }
+            updateOrientationButtons(orient);
+        }
+
+        function renderModalRoomsTable(b) {
+            const tbody = document.getElementById('modal-rooms-tbody');
+            if (!tbody) return;
+            tbody.innerHTML = b.rooms.map((r, idx) => {
+                const rowBg = r.status === 'OCCUPIED' ? 'bg-white' : (r.status === 'REPAIR' ? 'bg-amber-50/60' : 'bg-rose-50/40');
+                const isRet = r.processStatus === 'RETURN';
+                const isReq = r.processStatus === 'REQUEST';
+                const isSwap = r.processStatus === 'SWAP';
+
+                return `
+                    <tr class="${rowBg} hover:bg-slate-50/90 transition">
+                        <td class="py-3 px-3 font-bold text-slate-800 whitespace-nowrap">${r.roomNo}</td>
+                        <td class="py-3 px-3">
+                            <select onchange="updateRoomField(${idx}, 'status', this.value)" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-bold">
+                                <option value="OCCUPIED" ${r.status === 'OCCUPIED' ? 'selected' : ''}>🟢 มีผู้อยู่อาศัย</option>
+                                <option value="VACANT" ${r.status === 'VACANT' ? 'selected' : ''}>🔴 ว่าง</option>
+                                <option value="REPAIR" ${r.status === 'REPAIR' ? 'selected' : ''}>🟡 ชำรุด/ปรับปรุง</option>
+                            </select>
+                        </td>
+                        <td class="py-3 px-3">
+                            <input type="text" value="${r.occupant || ''}" onchange="updateRoomField(${idx}, 'occupant', this.value)" placeholder="ระบุยศ-ชื่อ-สกุล" class="w-full px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold">
+                        </td>
+                        <td class="py-3 px-3">
+                            <input type="text" value="${r.unit || ''}" onchange="updateRoomField(${idx}, 'unit', this.value)" placeholder="สังกัด" class="w-full px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs">
+                        </td>
+                        <td class="py-3 px-3 space-y-1.5">
+                            <div class="flex items-center gap-1">
+                                <button type="button" onclick="toggleRoomProcess(${idx}, 'RETURN')" class="px-2 py-1 rounded-lg text-[11px] font-bold border transition ${isRet ? 'bg-amber-500 text-white border-amber-600' : 'bg-amber-50 text-amber-700 border-amber-200'}">คืนบ้าน</button>
+                                <button type="button" onclick="toggleRoomProcess(${idx}, 'REQUEST')" class="px-2 py-1 rounded-lg text-[11px] font-bold border transition ${isReq ? 'bg-emerald-600 text-white border-emerald-700' : 'bg-emerald-50 text-emerald-700 border-emerald-200'}">ขอบ้าน</button>
+                                <button type="button" onclick="toggleRoomProcess(${idx}, 'SWAP')" class="px-2 py-1 rounded-lg text-[11px] font-bold border transition ${isSwap ? 'bg-indigo-600 text-white border-indigo-700' : 'bg-indigo-50 text-indigo-700 border-indigo-200'}">สับเปลี่ยน</button>
+                            </div>
+                            ${r.processStatus !== 'NONE' ? `
+                                <div class="flex items-center gap-1">
+                                    <input type="text" value="${r.processDate || ''}" onchange="updateRoomField(${idx}, 'processDate', this.value)" placeholder="วว/ดด/ปปปป" class="w-24 px-2 py-1 rounded-lg border border-slate-300 text-[11px] font-semibold bg-white">
+                                    ${isSwap ? `<input type="text" value="${r.swapTarget || ''}" onchange="updateRoomField(${idx}, 'swapTarget', this.value)" placeholder="ไปยังตึก/ห้อง..." class="flex-1 px-2 py-1 rounded-lg border border-indigo-300 text-[11px] bg-indigo-50/40">` : ''}
+                                </div>
+                            ` : ''}
+                        </td>
+                        <td class="py-3 px-3">
+                            <input type="text" value="${r.note || ''}" onchange="updateRoomField(${idx}, 'note', this.value)" placeholder="หมายเหตุ" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white text-xs">
+                        </td>
+                        <td class="py-3 px-3 text-center">
+                            <div class="flex flex-col items-center gap-1">
+                                <div class="flex items-center gap-1">
+                                    <button type="button" onclick="toggleRoomRole(${idx}, 'HEAD')" class="px-2 py-0.5 rounded-md text-[10px] font-bold border ${r.role === 'HEAD' ? 'bg-amber-500 text-white border-amber-600' : 'bg-slate-100 text-slate-600 border-slate-200'}">หน.</button>
+                                    <button type="button" onclick="toggleRoomRole(${idx}, 'DEPUTY')" class="px-2 py-0.5 rounded-md text-[10px] font-bold border ${r.role === 'DEPUTY' ? 'bg-sky-600 text-white border-sky-700' : 'bg-slate-100 text-slate-600 border-slate-200'}">รอง</button>
+                                </div>
+                                <div class="flex items-center gap-1">
+                                    <button type="button" onclick="openMoveInModal('${b.id}', ${idx})" class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white border border-emerald-200 transition">ย้ายเข้า</button>
+                                    <button type="button" onclick="moveOutRoom(${idx})" class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 transition">ย้ายออก</button>
+                                </div>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function updateRoomField(idx, field, val) {
+            const b = appData.buildings.find(x => x.id === editingBuildingId);
+            if (!b || !b.rooms[idx]) return;
+            b.rooms[idx][field] = val;
+            if (field === 'status' && val === 'VACANT') {
+                b.rooms[idx].occupant = '';
+                b.rooms[idx].unit = '';
+                b.rooms[idx].role = 'NONE';
+            }
+            renderModalRoomsTable(b);
+        }
+
+        function toggleRoomRole(idx, role) {
+            const b = appData.buildings.find(x => x.id === editingBuildingId);
+            if (!b || !b.rooms[idx]) return;
+            b.rooms[idx].role = b.rooms[idx].role === role ? 'NONE' : role;
+            renderModalRoomsTable(b);
+        }
+
+        function toggleRoomProcess(idx, type) {
+            const b = appData.buildings.find(x => x.id === editingBuildingId);
+            if (!b || !b.rooms[idx]) return;
+            const r = b.rooms[idx];
+            if (r.processStatus === type) {
+                r.processStatus = 'NONE';
+                r.processDate = '';
+                r.swapTarget = '';
+            } else {
+                r.processStatus = type;
+                if (!r.processDate) r.processDate = getTodayThaiDate();
+            }
+            renderModalRoomsTable(b);
+        }
+
+        function addRoomToCurrentBuilding() {
+            const b = appData.buildings.find(x => x.id === editingBuildingId);
+            if (!b) return;
+            const nextNo = `${b.code}-${String(b.rooms.length + 1).padStart(2, '0')}`;
+            b.rooms.push({
+                roomNo: nextNo, status: 'VACANT', occupant: '', unit: '',
+                role: 'NONE', processStatus: 'NONE', processDate: '', swapTarget: '', note: ''
+            });
+            renderModalRoomsTable(b);
+        }
+
+        function moveOutRoom(idx) {
+            const b = appData.buildings.find(x => x.id === editingBuildingId);
+            if (!b || !b.rooms[idx]) return;
+            const r = b.rooms[idx];
+            const outName = r.occupant.trim() || `ผู้พักอาศัยเดิม (${r.roomNo})`;
+            appData.movedOutHistory.unshift({
+                id: `MO_${Date.now()}`,
+                name: outName,
+                unit: r.unit || 'พัน.ซบร.บ.ทบ.',
+                prevRoom: `${b.zone === 'SP' ? 'พื้นที่ ศป.' : 'พื้นที่ ศบบ.'} • ${b.code} ห้อง ${r.roomNo}`,
+                moveOutDate: getTodayThaiDate(),
+                reason: r.note || 'แจ้งย้ายออกจากบ้านพัก'
+            });
+            r.status = 'VACANT';
+            r.occupant = '';
+            r.unit = '';
+            r.role = 'NONE';
+            r.processStatus = 'NONE';
+            r.processDate = '';
+            r.swapTarget = '';
+            saveState();
+            renderModalRoomsTable(b);
+            refreshAllViews();
+            showToast(`บันทึกการย้ายออกของ ${outName} และปรับห้อง ${r.roomNo} เป็นว่างแล้ว`);
+        }
+
+        function saveBuildingModal() {
+            const b = appData.buildings.find(x => x.id === editingBuildingId);
+            if (!b) return;
+            b.code = document.getElementById('input-code').value.trim() || b.code;
+            b.name = document.getElementById('input-name').value.trim() || b.name;
+            b.buildingNumber = document.getElementById('input-building-number').value.trim();
+            b.type = document.getElementById('input-type').value;
+
+            saveState();
+            refreshAllViews();
+            closeBuildingModal();
+            showToast(`บันทึกข้อมูล ${b.code} เรียบร้อยแล้ว`);
+        }
+
+        // ==========================================
+        // 7. ระบบย้ายเข้าห้องพัก (Move-in Modal)
+        // ==========================================
+        function openMoveInModal(bldgId, roomIdx) {
+            const b = appData.buildings.find(x => x.id === bldgId);
+            if (!b || !b.rooms[roomIdx]) return;
+            moveInTarget = { bldgId, roomIdx };
+
+            document.getElementById('move-in-room-label').textContent = `${b.zone === 'SP' ? 'พื้นที่ ศป.' : 'พื้นที่ ศบบ.'} • ${b.code} ห้อง ${b.rooms[roomIdx].roomNo}`;
+            document.getElementById('move-in-name').value = '';
+            document.getElementById('move-in-unit').value = 'พัน.ซบร.บ.ทบ.';
+            document.getElementById('move-in-date').value = getTodayThaiDate();
+            document.getElementById('move-in-note').value = '';
+
+            const sel = document.getElementById('move-in-former-select');
+            sel.innerHTML = `<option value="">-- กรอกรายชื่อกำลังพลใหม่ด้วยตนเอง --</option>` +
+                appData.movedOutHistory.map(m => `<option value="${m.id}">${m.name} (เดิม: ${m.prevRoom} • ออก ${m.moveOutDate})</option>`).join('');
+
+            document.getElementById('move-in-modal').classList.remove('hidden');
+        }
+
+        function closeMoveInModal() {
+            moveInTarget = null;
+            document.getElementById('move-in-modal').classList.add('hidden');
+        }
+
+        function selectFormerForMoveIn(moId) {
+            if (!moId) return;
+            const m = appData.movedOutHistory.find(x => x.id === moId);
+            if (!m) return;
+            document.getElementById('move-in-name').value = m.name;
+            document.getElementById('move-in-unit').value = m.unit || 'พัน.ซบร.บ.ทบ.';
+            document.getElementById('move-in-note').value = `กลับเข้าพักใหม่ (เดิม: ${m.prevRoom})`;
+        }
+
+        function confirmMoveIn() {
+            if (!moveInTarget) return;
+            const b = appData.buildings.find(x => x.id === moveInTarget.bldgId);
+            if (!b || !b.rooms[moveInTarget.roomIdx]) return;
+            const name = document.getElementById('move-in-name').value.trim();
+            if (!name) {
+                showToast('กรุณากรอก ยศ - ชื่อ - สกุล ผู้เข้าพัก');
+                return;
+            }
+            const r = b.rooms[moveInTarget.roomIdx];
+            r.status = 'OCCUPIED';
+            r.occupant = name;
+            r.unit = document.getElementById('move-in-unit').value.trim() || 'พัน.ซบร.บ.ทบ.';
+            const dt = document.getElementById('move-in-date').value.trim();
+            const nt = document.getElementById('move-in-note').value.trim();
+            r.note = dt ? `เข้าพัก ${dt}${nt ? ' • ' + nt : ''}` : nt;
+            r.processStatus = 'NONE';
+            r.processDate = '';
+            r.swapTarget = '';
+
+            saveState();
+            renderModalRoomsTable(b);
+            refreshAllViews();
+            closeMoveInModal();
+            showToast(`บันทึกการย้ายเข้าของ ${name} เรียบร้อยแล้ว`);
+        }
+
+        // ==========================================
+        // 8. หน้าต่างคำร้องเข้า-ออก / สับเปลี่ยน และทะเบียนผู้ย้ายออก
+        // ==========================================
+        function openRequestsModal(filter = 'ALL') {
+            currentRequestFilter = filter;
+            updateRequestFilterButtons();
+            renderRequestsTable();
+            document.getElementById('requests-modal').classList.remove('hidden');
+        }
+
+        function closeRequestsModal() {
+            document.getElementById('requests-modal').classList.add('hidden');
+        }
+
+        function setRequestFilter(filter) {
+            currentRequestFilter = filter;
+            updateRequestFilterButtons();
+            renderRequestsTable();
+        }
+
+        function updateRequestFilterButtons() {
+            const tabs = {
+                ALL: 'req-tab-all',
+                REQUEST: 'req-tab-request',
+                RETURN: 'req-tab-return',
+                SWAP: 'req-tab-swap',
+                MOVED_OUT: 'req-tab-movedout'
+            };
+            Object.entries(tabs).forEach(([key, id]) => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                if (key === currentRequestFilter) {
+                    el.classList.add('ring-2', 'ring-offset-1', 'ring-blue-500');
+                } else {
+                    el.classList.remove('ring-2', 'ring-offset-1', 'ring-blue-500');
+                }
+            });
+            const addBtn = document.getElementById('btn-add-moved-out');
+            if (addBtn) {
+                addBtn.classList.toggle('hidden', currentRequestFilter !== 'MOVED_OUT');
+                addBtn.classList.toggle('flex', currentRequestFilter === 'MOVED_OUT');
+            }
+        }
+
+        function renderRequestsTable() {
+            const thead = document.getElementById('requests-thead');
+            const tbody = document.getElementById('requests-tbody');
+            const q = (document.getElementById('req-search-input')?.value || '').trim().toLowerCase();
+            if (!thead || !tbody) return;
+
+            if (currentRequestFilter === 'MOVED_OUT') {
+                thead.innerHTML = `
+                    <tr>
+                        <th class="py-3 px-4 w-12">#</th>
+                        <th class="py-3 px-4">ยศ - ชื่อ - สกุล</th>
+                        <th class="py-3 px-4">สังกัด</th>
+                        <th class="py-3 px-4">บ้านพักเดิม</th>
+                        <th class="py-3 px-4">วันที่ย้ายออก (พ.ศ.)</th>
+                        <th class="py-3 px-4">หมายเหตุ</th>
+                        <th class="py-3 px-4 text-center">จัดการ</th>
+                    </tr>`;
+                const list = appData.movedOutHistory.filter(m =>
+                    !q || m.name.toLowerCase().includes(q) || (m.unit && m.unit.toLowerCase().includes(q)) || (m.prevRoom && m.prevRoom.toLowerCase().includes(q))
+                );
+                if (list.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-400">ยังไม่มีข้อมูลผู้ย้ายออก</td></tr>`;
+                    return;
+                }
+                tbody.innerHTML = list.map((m, i) => `
+                    <tr class="hover:bg-slate-50">
+                        <td class="py-3 px-4 font-bold text-slate-500">${i + 1}</td>
+                        <td class="py-3 px-4 font-bold text-slate-800">${m.name}</td>
+                        <td class="py-3 px-4 text-slate-600">${m.unit || '-'}</td>
+                        <td class="py-3 px-4 text-slate-600">${m.prevRoom || '-'}</td>
+                        <td class="py-3 px-4 font-semibold text-rose-600">${m.moveOutDate || '-'}</td>
+                        <td class="py-3 px-4 text-slate-500 text-xs">${m.reason || '-'}</td>
+                        <td class="py-3 px-4 text-center">
+                            <button onclick="openReenterModal('${m.id}')" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow">กลับเข้าพักหลังใหม่</button>
+                        </td>
+                    </tr>
+                `).join('');
+                return;
+            }
+
+            thead.innerHTML = `
+                <tr>
+                    <th class="py-3 px-4 w-12">#</th>
+                    <th class="py-3 px-4">ประเภทคำร้อง</th>
+                    <th class="py-3 px-4">วันที่ดำเนินการ (พ.ศ.)</th>
+                    <th class="py-3 px-4">ยศ - ชื่อ - สกุล ผู้ขอ</th>
+                    <th class="py-3 px-4">สังกัด</th>
+                    <th class="py-3 px-4">พื้นที่ / เรือนแถว / ห้องเดิม</th>
+                    <th class="py-3 px-4">สับเปลี่ยนไปยัง (เรือนแถว / เลขห้อง)</th>
+                    <th class="py-3 px-4 text-center">จัดการ</th>
+                </tr>`;
+
+            const items = [];
+            appData.buildings.forEach(b => {
+                b.rooms.forEach((r, idx) => {
+                    if (r.processStatus && r.processStatus !== 'NONE') {
+                        if (currentRequestFilter === 'ALL' || r.processStatus === currentRequestFilter) {
+                            const match = !q ||
+                                (r.occupant && r.occupant.toLowerCase().includes(q)) ||
+                                (r.unit && r.unit.toLowerCase().includes(q)) ||
+                                b.code.toLowerCase().includes(q) ||
+                                r.roomNo.toLowerCase().includes(q);
+                            if (match) items.push({ b, r, idx });
+                        }
+                    }
+                });
+            });
+
+            if (items.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-slate-400">ไม่พบรายการคำร้องในหมวดหมู่นี้</td></tr>`;
+                return;
+            }
+
+            const badgeMap = {
+                REQUEST: { label: 'กำลังดำเนินการขอบ้านพัก', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+                RETURN: { label: 'กำลังดำเนินการคืนบ้านพัก', cls: 'bg-amber-50 text-amber-700 border-amber-200' },
+                SWAP: { label: 'ต้องการสับเปลี่ยนบ้านพัก', cls: 'bg-indigo-50 text-indigo-700 border-indigo-200' }
+            };
+
+            tbody.innerHTML = items.map((it, i) => {
+                const info = badgeMap[it.r.processStatus] || badgeMap.REQUEST;
+                return `
+                    <tr class="hover:bg-slate-50">
+                        <td class="py-3 px-4 font-bold text-slate-500">${i + 1}</td>
+                        <td class="py-3 px-4"><span class="px-2.5 py-1 rounded-full text-xs font-bold border ${info.cls}">${info.label}</span></td>
+                        <td class="py-3 px-4">
+                            <input type="text" value="${it.r.processDate || ''}" onchange="updateRequestInline('${it.b.id}', ${it.idx}, 'processDate', this.value)" class="w-28 px-2.5 py-1 rounded-xl border border-slate-300 text-xs font-semibold">
+                        </td>
+                        <td class="py-3 px-4 font-bold text-slate-800">${it.r.occupant || '(ยังไม่ระบุชื่อ)'}</td>
+                        <td class="py-3 px-4 text-slate-600">${it.r.unit || '-'}</td>
+                        <td class="py-3 px-4">
+                            <div class="font-bold text-slate-800">${it.b.code} (${it.b.name})</div>
+                            <div class="text-xs text-slate-500">${it.b.zone === 'SP' ? 'พื้นที่ ศป.' : 'พื้นที่ ศบบ.'} • ห้อง ${it.r.roomNo}</div>
+                        </td>
+                        <td class="py-3 px-4">
+                            ${it.r.processStatus === 'SWAP'
+                                ? `<input type="text" value="${it.r.swapTarget || ''}" onchange="updateRequestInline('${it.b.id}', ${it.idx}, 'swapTarget', this.value)" placeholder="ระบุเรือนแถว/ห้อง..." class="w-44 px-3 py-1.5 rounded-xl border border-indigo-300 bg-indigo-50/40 text-xs font-bold text-indigo-900">`
+                                : `<span class="text-slate-400">-</span>`}
+                        </td>
+                        <td class="py-3 px-4 text-center space-x-1">
+                            <button onclick="closeRequestsModal(); openBuildingModal('${it.b.id}')" class="px-2.5 py-1 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold">แก้ไข</button>
+                            <button onclick="completeRequestItem('${it.b.id}', ${it.idx})" class="px-2.5 py-1 rounded-xl bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white text-xs font-bold transition">เสร็จสิ้น</button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function updateRequestInline(bldgId, idx, field, val) {
+            const b = appData.buildings.find(x => x.id === bldgId);
+            if (!b || !b.rooms[idx]) return;
+            b.rooms[idx][field] = val;
+            saveState();
+            refreshAllViews();
+        }
+
+        function completeRequestItem(bldgId, idx) {
+            const b = appData.buildings.find(x => x.id === bldgId);
+            if (!b || !b.rooms[idx]) return;
+            b.rooms[idx].processStatus = 'NONE';
+            b.rooms[idx].processDate = '';
+            b.rooms[idx].swapTarget = '';
+            saveState();
+            renderRequestsTable();
+            refreshAllViews();
+            showToast('ปิดรายการคำร้องเรียบร้อยแล้ว');
+        }
+
+        function openAddMovedOutModal() {
+            document.getElementById('mo-name').value = '';
+            document.getElementById('mo-unit').value = 'พัน.ซบร.บ.ทบ.';
+            document.getElementById('mo-date').value = getTodayThaiDate();
+            document.getElementById('mo-prev-room').value = '';
+            document.getElementById('mo-reason').value = '';
+            document.getElementById('add-moved-out-modal').classList.remove('hidden');
+        }
+        function closeAddMovedOutModal() {
+            document.getElementById('add-moved-out-modal').classList.add('hidden');
+        }
+        function saveManualMovedOut() {
+            const name = document.getElementById('mo-name').value.trim();
+            if (!name) {
+                showToast('กรุณากรอก ยศ - ชื่อ - สกุล');
+                return;
+            }
+            appData.movedOutHistory.unshift({
+                id: `MO_${Date.now()}`,
+                name,
+                unit: document.getElementById('mo-unit').value.trim() || 'พัน.ซบร.บ.ทบ.',
+                prevRoom: document.getElementById('mo-prev-room').value.trim() || '-',
+                moveOutDate: document.getElementById('mo-date').value.trim() || getTodayThaiDate(),
+                reason: document.getElementById('mo-reason').value.trim() || '-'
+            });
+            saveState();
+            closeAddMovedOutModal();
+            renderRequestsTable();
+            showToast(`เพิ่มข้อมูลผู้ย้ายออก ${name} เรียบร้อยแล้ว`);
+        }
+
+        function openReenterModal(moId) {
+            const m = appData.movedOutHistory.find(x => x.id === moId);
+            if (!m) return;
+            reenterTargetId = moId;
+            document.getElementById('reenter-person-label').textContent = `${m.name} (${m.unit}) • เดิม: ${m.prevRoom}`;
+            document.getElementById('reenter-date').value = getTodayThaiDate();
+            populateReenterBuildings();
+            document.getElementById('reenter-modal').classList.remove('hidden');
+        }
+        function closeReenterModal() {
+            reenterTargetId = null;
+            document.getElementById('reenter-modal').classList.add('hidden');
+        }
+        function populateReenterBuildings() {
+            const zone = document.getElementById('reenter-zone').value;
+            const bSel = document.getElementById('reenter-building');
+            const list = appData.buildings.filter(b => b.zone === zone && b.rooms.some(r => r.status === 'VACANT'));
+            bSel.innerHTML = list.map(b => `<option value="${b.id}">${b.buildingNumber ? '[' + b.buildingNumber + '] ' : ''}${b.code} - ${b.name}</option>`).join('');
+            populateReenterRooms();
+        }
+        function populateReenterRooms() {
+            const bId = document.getElementById('reenter-building').value;
+            const rSel = document.getElementById('reenter-room');
+            const b = appData.buildings.find(x => x.id === bId);
+            if (!b) {
+                rSel.innerHTML = `<option value="">ไม่มีห้องว่าง</option>`;
+                return;
+            }
+            const vacantRooms = b.rooms.map((r, idx) => ({ r, idx })).filter(x => x.r.status === 'VACANT');
+            rSel.innerHTML = vacantRooms.map(x => `<option value="${x.idx}">ห้อง ${x.r.roomNo} (ว่าง)</option>`).join('');
+        }
+        function confirmReenter() {
+            const m = appData.movedOutHistory.find(x => x.id === reenterTargetId);
+            const bId = document.getElementById('reenter-building').value;
+            const rIdx = parseInt(document.getElementById('reenter-room').value, 10);
+            const dt = document.getElementById('reenter-date').value.trim();
+            const b = appData.buildings.find(x => x.id === bId);
+            if (!m || !b || isNaN(rIdx) || !b.rooms[rIdx]) {
+                showToast('กรุณาเลือกอาคารและห้องว่างปลายทาง');
+                return;
+            }
+            const r = b.rooms[rIdx];
+            r.status = 'OCCUPIED';
+            r.occupant = m.name;
+            r.unit = m.unit || 'พัน.ซบร.บ.ทบ.';
+            r.note = `กลับเข้าพักใหม่ ${dt} (เดิม: ${m.prevRoom})`;
+
+            saveState();
+            refreshAllViews();
+            renderRequestsTable();
+            closeReenterModal();
+            showToast(`จัดสรร ${m.name} เข้าพักห้อง ${r.roomNo} เรียบร้อยแล้ว`);
+        }
+
+        function exportRequestsCSV() {
+            const rows = [['ประเภทคำร้อง', 'วันที่ดำเนินการ (พ.ศ.)', 'ยศ-ชื่อ-สกุล', 'สังกัด', 'พื้นที่', 'เรือนแถว/ห้องเดิม', 'สับเปลี่ยนไปยัง']];
+            const labels = { REQUEST: 'กำลังดำเนินการขอบ้านพัก', RETURN: 'กำลังดำเนินการคืนบ้านพัก', SWAP: 'ต้องการสับเปลี่ยนบ้านพัก' };
+            appData.buildings.forEach(b => {
+                b.rooms.forEach(r => {
+                    if (r.processStatus && r.processStatus !== 'NONE') {
+                        rows.push([
+                            labels[r.processStatus] || r.processStatus,
+                            r.processDate || '',
+                            r.occupant || '',
+                            r.unit || '',
+                            b.zone === 'SP' ? 'พื้นที่ ศป.' : 'พื้นที่ ศบบ.',
+                            `${b.code} ห้อง ${r.roomNo}`,
+                            r.swapTarget || '-'
+                        ]);
+                    }
+                });
+            });
+            downloadCSV(rows, `คำร้องบ้านพัก_${getTodayThaiDate().replace(/\//g, '-')}.csv`);
+        }
+
+        // ==========================================
+        // 9. ตารางสถานภาพ บัญชีรายชื่อ และระบบสั่งพิมพ์
+        // ==========================================
+        function openStatusModal() {
+            const container = document.getElementById('status-modal-content');
+            const types = ['บ้านพักชั้นนายพัน', 'เรือนแถวนายทหารสัญญาบัตร', 'เรือนแถวนายทหารประทวน', 'แฟลต'];
+            const zones = [
+                { key: 'SP', title: 'พื้นที่ ศป.' },
+                { key: 'SBB', title: 'พื้นที่ ศบบ.' }
+            ];
+
+            let html = '';
+            const combinedByType = {};
+            types.forEach(t => { combinedByType[t] = { tot: 0, occ: 0, vac: 0, rep: 0 }; });
+            let grandTot = 0, grandOcc = 0, grandVac = 0, grandRep = 0;
+
+            zones.forEach(z => {
+                let zTot = 0, zOcc = 0, zVac = 0, zRep = 0;
+                const rowsHtml = types.map(t => {
+                    let tot = 0, occ = 0, vac = 0, rep = 0;
+                    appData.buildings.filter(b => b.zone === z.key && b.type === t).forEach(b => {
+                        b.rooms.forEach(r => {
+                            tot++;
+                            if (r.status === 'OCCUPIED') occ++;
+                            else if (r.status === 'REPAIR') rep++;
+                            else vac++;
+                        });
+                    });
+                    zTot += tot; zOcc += occ; zVac += vac; zRep += rep;
+                    combinedByType[t].tot += tot;
+                    combinedByType[t].occ += occ;
+                    combinedByType[t].vac += vac;
+                    combinedByType[t].rep += rep;
+                    grandTot += tot; grandOcc += occ; grandVac += vac; grandRep += rep;
+
+                    return `
+                        <tr class="border-b border-slate-200">
+                            <td class="py-2.5 px-4 font-semibold text-slate-800">${t}</td>
+                            <td class="py-2.5 px-4 text-center font-bold">${tot}</td>
+                            <td class="py-2.5 px-4 text-center text-emerald-700 font-bold">${occ}</td>
+                            <td class="py-2.5 px-4 text-center text-rose-600 font-bold">${vac}</td>
+                            <td class="py-2.5 px-4 text-center text-amber-600 font-bold">${rep}</td>
+                        </tr>`;
+                }).join('');
+
+                html += `
+                    <div class="border border-slate-200 rounded-2xl overflow-hidden">
+                        <div class="bg-slate-100 px-4 py-3 font-bold text-slate-800 flex items-center justify-between">
+                            <span>${z.title}</span>
+                            <span class="text-xs text-blue-700">เข้าพัก ${zOcc} / ${zTot} หลัง</span>
+                        </div>
+                        <table class="w-full text-sm text-left">
+                            <thead class="bg-slate-50 text-xs text-slate-500 border-b border-slate-200">
+                                <tr>
+                                    <th class="py-2 px-4">ประเภทที่พักอาศัย</th>
+                                    <th class="py-2 px-4 text-center">จำนวนทั้งหมด</th>
+                                    <th class="py-2 px-4 text-center">มีผู้พักอาศัย</th>
+                                    <th class="py-2 px-4 text-center">ว่าง</th>
+                                    <th class="py-2 px-4 text-center">ชำรุด/ปรับปรุง</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${rowsHtml}
+                                <tr class="bg-blue-50/70 font-bold text-slate-900">
+                                    <td class="py-2.5 px-4">รวม ${z.title}</td>
+                                    <td class="py-2.5 px-4 text-center">${zTot}</td>
+                                    <td class="py-2.5 px-4 text-center text-emerald-700">${zOcc}</td>
+                                    <td class="py-2.5 px-4 text-center text-rose-600">${zVac}</td>
+                                    <td class="py-2.5 px-4 text-center text-amber-600">${zRep}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>`;
+            });
+
+            // ตารางรวมทั้ง 2 พื้นที่ (พื้นที่ ศป. + พื้นที่ ศบบ.)
+            const combinedRowsHtml = types.map(t => {
+                const c = combinedByType[t];
+                return `
+                    <tr class="border-b border-slate-200">
+                        <td class="py-2.5 px-4 font-semibold text-slate-800">${t}</td>
+                        <td class="py-2.5 px-4 text-center font-bold">${c.tot}</td>
+                        <td class="py-2.5 px-4 text-center text-emerald-700 font-bold">${c.occ}</td>
+                        <td class="py-2.5 px-4 text-center text-rose-600 font-bold">${c.vac}</td>
+                        <td class="py-2.5 px-4 text-center text-amber-600 font-bold">${c.rep}</td>
+                    </tr>`;
+            }).join('');
+
+            html += `
+                <div class="border-2 border-slate-800 rounded-2xl overflow-hidden shadow-sm">
+                    <div class="bg-[#0f1c2e] text-white px-4 py-3 font-bold flex items-center justify-between">
+                        <span>รวมทั้งหมด (พื้นที่ ศป. + พื้นที่ ศบบ.)</span>
+                        <span class="text-xs text-amber-300">เข้าพักรวม ${grandOcc} / ${grandTot} หลัง</span>
+                    </div>
+                    <table class="w-full text-sm text-left">
+                        <thead class="bg-slate-100 text-xs text-slate-600 border-b border-slate-200">
+                            <tr>
+                                <th class="py-2 px-4">ประเภทที่พักอาศัย</th>
+                                <th class="py-2 px-4 text-center">จำนวนทั้งหมด</th>
+                                <th class="py-2 px-4 text-center">มีผู้พักอาศัย</th>
+                                <th class="py-2 px-4 text-center">ว่าง</th>
+                                <th class="py-2 px-4 text-center">ชำรุด/ปรับปรุง</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${combinedRowsHtml}
+                            <tr class="bg-amber-100/80 font-extrabold text-slate-950 text-base">
+                                <td class="py-3 px-4">รวมทั้งสิ้น (ศป. + ศบบ.)</td>
+                                <td class="py-3 px-4 text-center">${grandTot}</td>
+                                <td class="py-3 px-4 text-center text-emerald-700">${grandOcc}</td>
+                                <td class="py-3 px-4 text-center text-rose-600">${grandVac}</td>
+                                <td class="py-3 px-4 text-center text-amber-700">${grandRep}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>`;
+
+            container.innerHTML = html;
+            document.getElementById('status-modal').classList.remove('hidden');
+        }
+        function closeStatusModal() {
+            document.getElementById('status-modal').classList.add('hidden');
+        }
+
+        function triggerDirectPrint(htmlContent) {
+            const printArea = document.getElementById('direct-print-container');
+            if (!printArea) return;
+            printArea.innerHTML = htmlContent;
+            setTimeout(() => {
+                window.print();
+            }, 150);
+        }
+
+        function printOfficialStatusReport() {
+            const content = document.getElementById('status-modal-content').innerHTML;
+            const reportHtml = `
+                <div style="font-family: 'Sarabun', sans-serif; color: #0f172a; padding: 8px 12px;">
+                    <div style="text-align: center; margin-bottom: 14px; border-bottom: 2px solid #0f172a; padding-bottom: 8px;">
+                        <div style="font-size: 20px; font-weight: 800;">บัญชีสรุปสถานภาพบ้านพักอาศัย พัน.ซบร.บ.ทบ.</div>
+                        <div style="font-size: 13px; color: #475569; margin-top: 2px;">หน่วยรับผิดชอบ ฝธก./กพ.พัน.ซบร.บ.ทบ. • ข้อมูล ณ วันที่ ${getTodayThaiDate()}</div>
+                    </div>
+                    <div style="display: flex; flex-direction: column; gap: 14px;">
+                        ${content}
+                    </div>
+                    <div style="margin-top: 24px; display: flex; justify-content: flex-end;">
+                        <div style="text-align: center; width: 320px; font-size: 14px; line-height: 1.8;">
+                            <div>ตรวจถูกต้อง</div>
+                            <div style="margin-top: 28px;">( ส.อ.อนันต์วัฒน์ สมบูรณ์พันธุ์ )</div>
+                            <div>เจ้าหน้าที่ผู้รับผิดชอบ ฝธก./กพ.พัน.ซบร.บ.ทบ.</div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            triggerDirectPrint(reportHtml);
+        }
+
+        function printMapBlueprint() {
+            const zoneTitle = currentZone === 'SP' ? 'พื้นที่ ศป.' : 'พื้นที่ ศบบ.';
+            const bList = appData.buildings.filter(b => b.zone === currentZone);
+            const eList = appData.envItems.filter(it => it.zone === currentZone);
+
+            const envHtml = eList.map(it => {
+                if (it.kind === 'ROAD') {
+                    return `<div style="position:absolute;left:${it.x}px;top:${it.y}px;width:${it.w}px;height:${it.h}px;transform:rotate(${it.rot||0}deg);background:#94a3b8;border-top:2px dashed #fff;border-bottom:2px dashed #fff;border-radius:6px;"></div>`;
+                } else if (it.kind === 'FOREST' || it.kind === 'DIRT') {
+                    return `<div style="position:absolute;left:${it.x}px;top:${it.y}px;width:${it.w}px;height:${it.h}px;transform:rotate(${it.rot||0}deg);background:rgba(16,185,129,0.15);border:2px dashed #10b981;border-radius:12px;display:flex;align-items:flex-start;justify-content:center;font-size:11px;font-weight:bold;">${it.label||''}</div>`;
+                } else {
+                    return `<div style="position:absolute;left:${it.x}px;top:${it.y}px;width:${it.w}px;height:${it.h}px;transform:rotate(${it.rot||0}deg);display:flex;flex-direction:column;align-items:center;justify-content:center;"><span style="font-size:26px;">${it.icon||''}</span><span style="font-size:10px;font-weight:bold;background:#fff;padding:1px 5px;border-radius:8px;border:1px solid #cbd5e1;">${it.label||''}</span></div>`;
+                }
+            }).join('');
+
+            const bldgHtml = bList.map(b => {
+                const occ = b.rooms.filter(r => r.status === 'OCCUPIED').length;
+                const colors = BUILDING_TYPE_COLORS[b.type] || BUILDING_TYPE_COLORS['เรือนแถวนายทหารประทวน'];
+                const prefix = b.buildingNumber ? `[${b.buildingNumber}] ` : '';
+                return `
+                    <div style="position:absolute;left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px;transform:rotate(${b.rot||0}deg);background:${colors.bg};border:2px solid ${colors.border};border-radius:12px;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-weight:bold;">
+                        <div style="position:absolute;top:-22px;background:#fff;color:#0f172a;border:1px solid #cbd5e1;padding:1px 6px;border-radius:99px;font-size:10px;white-space:nowrap;">${prefix}${b.name}</div>
+                        <div style="font-size:12px;">${b.code}</div>
+                        <div style="font-size:10px;background:rgba(0,0,0,0.25);padding:1px 6px;border-radius:99px;">${occ}/${b.rooms.length}</div>
+                    </div>`;
+            }).join('');
+
+            const blueprintHtml = `
+                <div style="width: 280mm; height: 192mm; margin: 0 auto; font-family: 'Sarabun', sans-serif; color: #0f172a; display: flex; flex-direction: column; overflow: hidden;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #0f172a; padding-bottom: 4px; margin-bottom: 6px; flex-shrink: 0;">
+                        <div>
+                            <strong style="font-size:15px;">แผนผังบ้านพักอาศัย พัน.ซบร.บ.ทบ. (${zoneTitle})</strong>
+                            <div style="font-size:11px;color:#475569;">หน่วยรับผิดชอบ ฝธก./กพ.พัน.ซบร.บ.ทบ. • วันที่พิมพ์ ${getTodayThaiDate()}</div>
+                        </div>
+                        <div style="display: flex; gap: 14px; font-size: 11px; font-weight: bold;">
+                            <span>🟦 บ้านพักชั้นนายพัน</span>
+                            <span>🟥 เรือนแถวนายทหารสัญญาบัตร</span>
+                            <span>🟨 แฟลต</span>
+                            <span>🟩 เรือนแถวนายทหารประทวน</span>
+                        </div>
+                    </div>
+                    <div style="flex: 1; width: 100%; position: relative; border: 1.5px solid #94a3b8; border-radius: 8px; background: #f8fafc; overflow: hidden; display: flex; align-items: center; justify-content: center;">
+                        <div style="position: relative; width: ${MAP_A4_WIDTH}px; height: ${MAP_A4_HEIGHT}px; transform: scale(0.415); transform-origin: center center; flex-shrink: 0;">
+                            ${envHtml}${bldgHtml}
+                        </div>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; font-size: 10px; color: #475569; margin-top: 4px; flex-shrink: 0;">
+                        <span>ระบบบริหารจัดการที่พักอาศัยอย่างเป็นทางการ (AAMB ผังบ้านพัก • สัดส่วน A4 มาตรฐาน)</span>
+                        <span>ผู้รับผิดชอบ: ส.อ.อนันต์วัฒน์ สมบูรณ์พันธุ์</span>
+                    </div>
+                </div>
+            `;
+            triggerDirectPrint(blueprintHtml);
+        }
+
+        function openRosterModal() {
+            renderRosterTable();
+            document.getElementById('roster-modal').classList.remove('hidden');
+        }
+        function closeRosterModal() {
+            document.getElementById('roster-modal').classList.add('hidden');
+        }
+        function renderRosterTable() {
+            const tbody = document.getElementById('roster-tbody');
+            const q = (document.getElementById('roster-search')?.value || '').trim().toLowerCase();
+            if (!tbody) return;
+            const rows = [];
+            appData.buildings.forEach(b => {
+                b.rooms.forEach(r => {
+                    if (r.status === 'OCCUPIED' || r.occupant) {
+                        const match = !q ||
+                            (r.occupant && r.occupant.toLowerCase().includes(q)) ||
+                            b.code.toLowerCase().includes(q) ||
+                            r.roomNo.toLowerCase().includes(q) ||
+                            (b.buildingNumber && b.buildingNumber.toLowerCase().includes(q));
+                        if (match) rows.push({ b, r });
+                    }
+                });
+            });
+
+            tbody.innerHTML = rows.map((item, i) => {
+                const roleBadge = item.r.role === 'HEAD'
+                    ? '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">หัวหน้าเรือนแถว</span>'
+                    : (item.r.role === 'DEPUTY' ? '<span class="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 text-xs font-bold">รองหัวหน้าเรือนแถว</span>' : '<span class="text-xs text-slate-500">ผู้พักอาศัย</span>');
+                return `
+                    <tr class="hover:bg-slate-50">
+                        <td class="py-2.5 px-4 text-slate-500 font-bold">${i + 1}</td>
+                        <td class="py-2.5 px-4 font-semibold">${item.b.zone === 'SP' ? 'พื้นที่ ศป.' : 'พื้นที่ ศบบ.'}</td>
+                        <td class="py-2.5 px-4">${item.b.buildingNumber ? '[' + item.b.buildingNumber + '] ' : ''}${item.b.code} (${item.b.name})</td>
+                        <td class="py-2.5 px-4 font-bold text-blue-700">${item.r.roomNo}</td>
+                        <td class="py-2.5 px-4 font-bold text-slate-800">${item.r.occupant}</td>
+                        <td class="py-2.5 px-4 text-slate-600">${item.r.unit || '-'}</td>
+                        <td class="py-2.5 px-4">${roleBadge}</td>
+                    </tr>`;
+            }).join('');
+        }
+
+        function exportRosterCSV() {
+            const rows = [['ลำดับ', 'พื้นที่', 'หมายเลขอาคาร', 'เรือนแถว', 'เลขห้อง', 'ยศ-ชื่อ-สกุล', 'สังกัด', 'ตำแหน่ง']];
+            let idx = 1;
+            appData.buildings.forEach(b => {
+                b.rooms.forEach(r => {
+                    if (r.status === 'OCCUPIED' || r.occupant) {
+                        const roleText = r.role === 'HEAD' ? 'หัวหน้าเรือนแถว' : (r.role === 'DEPUTY' ? 'รองหัวหน้าเรือนแถว' : 'ผู้พักอาศัย');
+                        rows.push([
+                            idx++,
+                            b.zone === 'SP' ? 'พื้นที่ ศป.' : 'พื้นที่ ศบบ.',
+                            b.buildingNumber || '-',
+                            `${b.code} ${b.name}`,
+                            r.roomNo,
+                            r.occupant,
+                            r.unit || '',
+                            roleText
+                        ]);
+                    }
+                });
+            });
+            downloadCSV(rows, `บัญชีรายชื่อผู้พักอาศัย_${getTodayThaiDate().replace(/\//g, '-')}.csv`);
+        }
+
+        function downloadCSV(rows, filename) {
+            const csvContent = '\uFEFF' + rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = filename;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        // รองรับการลากเลื่อนผังด้วยเมาส์ (Pan) และการหมุนลูกกลิ้งซูม (Wheel Zoom)
+        (function setupMapPanAndZoom() {
+            const sc = document.getElementById('map-scroll-container');
+            if (!sc) return;
+            let isDown = false, startX = 0, startY = 0, scrollLeft = 0, scrollTop = 0;
+
+            sc.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                const step = e.deltaY < 0 ? 0.1 : -0.1;
+                adjustZoom(step, e.clientX, e.clientY);
+            }, { passive: false });
+
+            sc.addEventListener('mousedown', (e) => {
+                if (e.button !== 0) return;
+                if (isEditMode || e.target.closest('.building-box') || e.target.closest('.env-item')) return;
+                isDown = true;
+                startX = e.clientX;
+                startY = e.clientY;
+                scrollLeft = sc.scrollLeft;
+                scrollTop = sc.scrollTop;
+            });
+            window.addEventListener('mouseup', () => { isDown = false; });
+            window.addEventListener('mousemove', (e) => {
+                if (!isDown) return;
+                e.preventDefault();
+                const dx = e.clientX - startX;
+                const dy = e.clientY - startY;
+                sc.scrollLeft = scrollLeft - dx;
+                sc.scrollTop = scrollTop - dy;
+            });
+        })();
+
+        // เริ่มต้นเรนเดอร์ข้อมูลเมื่อโหลดหน้าเว็บเสร็จสมบูรณ์ (บังคับล็อกหน้าจอเสมอเมื่อเปิดใหม่)
+        function initSystem() {
+            const loginModal = document.getElementById('login-modal');
+            if (loginModal) loginModal.classList.remove('hidden');
+            applyZoom();
+            refreshAllViews();
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initSystem);
+        } else {
+            initSystem();
+        }
+    </script>
+</body>
+</html>
